@@ -86,12 +86,12 @@ async function main() {
     page.on('pageerror', (e) => console.error('Erreur page :', e.message));
     await page.goto(`http://localhost:${PORT}/tools/video/promo.html`);
     const app = page.frameLocator('#app');
-    await app.locator('.theme-card').first().waitFor();
+    await app.locator('.tcard').first().waitFor();
     // précharge la Bible (recherche, chapitres)
     await page.evaluate(() => document.querySelector('#app').contentWindow.location.hash = '#/recherche?q=berger');
     await app.locator('.passage').first().waitFor({ timeout: 20000 });
     await page.evaluate(() => document.querySelector('#app').contentWindow.location.hash = '#/');
-    await app.locator('.theme-card').first().waitFor();
+    await app.locator('.tcard').first().waitFor();
     await page.waitForTimeout(500);
 
     const duration = await page.evaluate(() => window.DURATION);

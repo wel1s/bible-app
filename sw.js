@@ -1,5 +1,5 @@
 // Service worker : l'application et la Bible complète restent disponibles hors connexion.
-const VERSION = 'v4';
+const VERSION = 'v5';
 const CACHE = `bible-themes-${VERSION}`;
 const ASSETS = [
   './',
@@ -12,6 +12,12 @@ const ASSETS = [
   'js/store.js',
   'js/speech-text.js',
   'data/audio.json',
+  'data/images.json',
+  'fonts/plus-jakarta-sans-latin-400-normal.woff2',
+  'fonts/plus-jakarta-sans-latin-500-normal.woff2',
+  'fonts/plus-jakarta-sans-latin-600-normal.woff2',
+  'fonts/plus-jakarta-sans-latin-700-normal.woff2',
+  'fonts/lora-latin-400-normal.woff2',
   'data/themes.json',
   'data/bible.json',
   'manifest.webmanifest',
@@ -20,6 +26,12 @@ const ASSETS = [
   'icons/icon-512.png',
   'icons/icon-180.png',
 ];
+
+// petites images des thèmes (cartes), mises en cache dès l'installation
+const THEMES = ['amour', 'louange', 'foi', 'esperance', 'paix', 'joie', 'misericorde', 'pardon', 'priere', 'grace', 'force',
+  'protection', 'consolation', 'guerison', 'sagesse', 'provision', 'reconnaissance', 'saint-esprit', 'humilite', 'parole',
+  'fidelite', 'patience', 'vie-eternelle'];
+ASSETS.push(...THEMES.map((t) => `img/themes/${t}-sm.webp`));
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));

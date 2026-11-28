@@ -82,3 +82,14 @@ test('audio : chaque passage clé a son enregistrement', async () => {
   assert.deepEqual(missing, [], 'lancez : npm run build:audio');
   for (const n of audio.silences) assert.ok(existsSync(new URL(`../audio/silence-${n}.mp3`, import.meta.url)));
 });
+
+test('images : chaque thème a sa photo et ses crédits', async () => {
+  const { existsSync } = await import('node:fs');
+  const themes = JSON.parse(readFileSync(new URL('../data/themes.json', import.meta.url)));
+  const credits = JSON.parse(readFileSync(new URL('../data/images.json', import.meta.url)));
+  for (const t of themes) {
+    for (const f of [`img/themes/${t.id}.webp`, `img/themes/${t.id}-sm.webp`]) assert.ok(existsSync(new URL(`../${f}`, import.meta.url)), f);
+    assert.ok(credits[t.id]?.license && credits[t.id]?.source, `crédits ${t.id}`);
+    assert.ok(!('icon' in t), `plus d'emoji pour ${t.id}`);
+  }
+});

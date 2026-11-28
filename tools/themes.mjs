@@ -8,7 +8,6 @@ export const THEMES = [
   {
     id: 'amour',
     name: 'Amour',
-    icon: '❤️',
     color: '#c2415b',
     description: "L'amour de Dieu pour nous, notre amour pour Dieu et pour le prochain.",
     keywords: ['\\bamour\\w*', '\\baim(?!ant\\b)\\w*', '\\bcharit\\w*'],
@@ -22,7 +21,6 @@ export const THEMES = [
   {
     id: 'louange',
     name: 'Louange et adoration',
-    icon: '🙌',
     color: '#b7791f',
     description: 'Célébrer Dieu pour qui il est et pour ce qu’il fait.',
     keywords: [
@@ -40,7 +38,6 @@ export const THEMES = [
   {
     id: 'foi',
     name: 'Foi',
-    icon: '🕯️',
     color: '#2b6cb0',
     description: 'Croire Dieu, s’appuyer sur sa parole et marcher par la foi.',
     keywords: ['\\bfoi\\b', '\\bcroi(re|s|t|ent|ez|ons|ra|rez|ront|rait)?\\b', '\\bcroyants?\\b', '\\bcru\\b'],
@@ -53,7 +50,6 @@ export const THEMES = [
   {
     id: 'esperance',
     name: 'Espérance',
-    icon: '🌅',
     color: '#d97706',
     description: 'Une espérance qui ne trompe point : l’avenir est entre les mains de Dieu.',
     keywords: ['\\besper\\w*'],
@@ -65,7 +61,6 @@ export const THEMES = [
   {
     id: 'paix',
     name: 'Paix',
-    icon: '🕊️',
     color: '#0f766e',
     description: 'La paix de Dieu qui surpasse toute intelligence.',
     keywords: ['\\bpaix\\b', '\\bpaisibl\\w*', '\\bpacifi\\w*', '\\btranquill\\w*'],
@@ -78,7 +73,6 @@ export const THEMES = [
   {
     id: 'joie',
     name: 'Joie',
-    icon: '☀️',
     color: '#ca8a04',
     description: 'La joie de l’Éternel est notre force.',
     keywords: ['\\bjoie\\w*', '\\bjoyeu\\w*', '\\brejou\\w*', '\\ballegress\\w*', '\\btressaill\\w*'],
@@ -91,7 +85,6 @@ export const THEMES = [
   {
     id: 'misericorde',
     name: 'La miséricorde de Dieu',
-    icon: '🤲',
     color: '#a21caf',
     description: 'Un Dieu compatissant et miséricordieux, lent à la colère et riche en bonté.',
     keywords: ['\\bmisericord\\w*', '\\bcompassion\\w*', '\\bcompatiss\\w*', '\\bpitie\\b'],
@@ -106,7 +99,6 @@ export const THEMES = [
   {
     id: 'pardon',
     name: 'Le pardon',
-    icon: '🤝',
     color: '#7c3aed',
     description: 'Le pardon reçu de Dieu en Jésus-Christ, et le pardon accordé aux autres.',
     keywords: ['\\bpardon\\w*', '\\bremission\\b'],
@@ -121,7 +113,6 @@ export const THEMES = [
   {
     id: 'priere',
     name: 'Prière',
-    icon: '🙏',
     color: '#4338ca',
     description: 'Parler à Dieu, l’écouter et persévérer dans la prière.',
     keywords: [
@@ -137,7 +128,6 @@ export const THEMES = [
   {
     id: 'grace',
     name: 'Grâce et salut',
-    icon: '✝️',
     color: '#9b2c2c',
     description: 'Sauvés par grâce, par le moyen de la foi, en Jésus-Christ.',
     keywords: ['\\bgrace\\b', '\\bsalut\\b', '\\bsauv(e|es|ee|ees|er|ez|era|eras|erai|eront|ent|ait|a|eur)\\b', '\\bredemption\\b', '\\brachet\\w*'],
@@ -150,7 +140,6 @@ export const THEMES = [
   {
     id: 'force',
     name: 'Force et courage',
-    icon: '🦁',
     color: '#c05621',
     description: '« Fortifie-toi et prends courage » : ne crains point, Dieu est avec toi.',
     keywords: [
@@ -166,7 +155,6 @@ export const THEMES = [
   {
     id: 'protection',
     name: 'Protection et confiance',
-    icon: '🛡️',
     color: '#2c5282',
     description: 'L’Éternel est mon refuge, ma forteresse, mon Dieu en qui je me confie.',
     keywords: ['\\brefuge\\w*', '\\bbouclier\\w*', '\\bforteresse\\w*', '\\bproteg\\w*', '\\bprotect\\w*', '\\babri\\b', '\\basile\\b', '\\bme confie\\b', '\\bconfiance\\b'],
@@ -179,7 +167,6 @@ export const THEMES = [
   {
     id: 'consolation',
     name: 'Consolation dans l’épreuve',
-    icon: '💧',
     color: '#3182ce',
     description: 'Le Dieu de toute consolation est près de ceux qui ont le cœur brisé.',
     keywords: ['\\bconsol\\w*', '\\blarmes?\\b', '\\bcoeur brise\\b', '\\bafflig\\w*', '\\bsoulag\\w*', '\\bepreuves?\\b'],
@@ -192,7 +179,6 @@ export const THEMES = [
   {
     id: 'guerison',
     name: 'Guérison',
-    icon: '🌿',
     color: '#2f855a',
     description: 'L’Éternel qui guérit : le corps, l’âme et le cœur.',
     keywords: ['\\bgueri\\w*', '\\bmalad\\w*', '\\binfirm\\w*', '\\bsante\\b'],
@@ -205,7 +191,6 @@ export const THEMES = [
   {
     id: 'sagesse',
     name: 'Sagesse',
-    icon: '📜',
     color: '#6b46c1',
     description: 'La crainte de l’Éternel est le commencement de la sagesse.',
     keywords: ['\\bsages?\\b', '\\bsagesse\\b', '\\bintelligen\\w*', '\\bdiscern\\w*', '\\bpruden\\w*'],
@@ -218,7 +203,6 @@ export const THEMES = [
   {
     id: 'provision',
     name: 'Dieu pourvoit',
-    icon: '🌾',
     color: '#975a16',
     description: 'Celui qui nourrit les oiseaux du ciel pourvoira à tous vos besoins.',
     keywords: ['\\bpourvo\\w*', '\\bbesoins?\\b', '\\bne manque\\w*', '\\bnourri\\w*', '\\babondan\\w*', '\\bbenedictions?\\b'],
@@ -230,7 +214,6 @@ export const THEMES = [
   {
     id: 'reconnaissance',
     name: 'Reconnaissance',
-    icon: '🌻',
     color: '#b45309',
     description: 'Rendre grâces en toutes choses.',
     keywords: ['\\bgraces\\b', '\\bremerci\\w*', '\\bcar il est bon\\b'],
@@ -243,7 +226,6 @@ export const THEMES = [
   {
     id: 'saint-esprit',
     name: 'Le Saint-Esprit',
-    icon: '🔥',
     color: '#dd6b20',
     description: 'Le Consolateur, l’Esprit de vérité, qui demeure en nous.',
     keywords: [
@@ -259,7 +241,6 @@ export const THEMES = [
   {
     id: 'humilite',
     name: 'Humilité',
-    icon: '🌱',
     color: '#4a5568',
     description: 'Dieu fait grâce aux humbles.',
     keywords: ['\\bhumbl\\w*', '\\bhumili\\w*', '\\bdouceur\\b', '\\borgueil\\w*'],
@@ -272,7 +253,6 @@ export const THEMES = [
   {
     id: 'parole',
     name: 'La Parole de Dieu',
-    icon: '📖',
     color: '#285e61',
     description: 'Ta parole est une lampe à mes pieds et une lumière sur mon sentier.',
     keywords: ['\\bparoles?\\b', '\\bloi\\b', '\\becritures?\\b', '\\bpreceptes?\\b', '\\bcommandements?\\b'],
@@ -285,7 +265,6 @@ export const THEMES = [
   {
     id: 'fidelite',
     name: 'Fidélité de Dieu',
-    icon: '⚓',
     color: '#1a365d',
     description: 'Ses compassions se renouvellent chaque matin : grande est sa fidélité.',
     keywords: ['\\bfidel\\w*', '\\bbontes?\\b', '\\bpromesses?\\b'],
@@ -298,7 +277,6 @@ export const THEMES = [
   {
     id: 'patience',
     name: 'Patience et persévérance',
-    icon: '⏳',
     color: '#744210',
     description: 'Ne nous lassons pas de faire le bien : nous moissonnerons au temps convenable.',
     keywords: ['\\bpatien\\w*', '\\bpersever\\w*', '\\bconstan\\w*', '\\blent a la colere\\b'],
@@ -311,7 +289,6 @@ export const THEMES = [
   {
     id: 'vie-eternelle',
     name: 'Vie éternelle',
-    icon: '👑',
     color: '#805ad5',
     description: 'Celui qui croit au Fils a la vie éternelle.',
     keywords: ['\\bvie eternelle\\b', '\\bressuscit\\w*', '\\bresurrection\\b', '\\bne mourra\\b', '\\bvivra eternellement\\b'],

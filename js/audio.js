@@ -74,6 +74,21 @@ const fileKey = (p) => `${p.b}-${p.c}-${p.f}-${p.t ?? p.f}`;
 export const hasAudioFile = (p) => Boolean(p && manifest.items[fileKey(p)]);
 /** Toute la liste peut-elle être écoutée écran éteint ? */
 export const playlistHasFiles = (list) => Boolean(list?.items.length) && list.items.every(hasAudioFile);
+/** Durée d'écoute (secondes) d'une liste de passages enregistrés, silences compris. */
+export function listDuration(items) {
+  let s = 0;
+  for (const p of items) {
+    const m = manifest.items[fileKey(p)];
+    if (m) s += m.d + (store.settings.readRef ? m.r : 0) + store.settings.gap;
+  }
+  return s;
+}
+let fileKind = ''; // 'ref' | 'text' | 'silence'
+/** Avancement du texte en cours de lecture (fichier audio), ou null. */
+export function textProgress() {
+  if (!el || fileKind !== 'text' || !Number.isFinite(el.duration)) return null;
+  return { cur: el.currentTime, dur: el.duration };
+}
 
 // ---- état -------------------------------------------------------------------
 const state = {
@@ -202,8 +217,9 @@ function stopAll() {
 
 // ---- moteur 1 : fichiers audio -------------------------------------------------------
 /** Joue un fichier ; résout true à la fin, false si arrêté, 'error' si le fichier est indisponible. */
-function playFile(src, my, rate = 1) {
+function playFile(src, my, rate = 1, kind = 'text') {
   return new Promise((resolve) => {
+    fileKind = kind;
     if (my !== session || !el) return resolve(el ? false : 'error');
     const finish = (v) => {
       el.onended = el.onerror = null;
@@ -239,7 +255,7 @@ async function silence(seconds, my) {
   try {
     while (left > 0) {
       const n = sizes.find((s) => s <= left) || sizes[sizes.length - 1];
-      const r = await playFile(`audio/silence-${n}.mp3`, my, 1);
+      const r = await playFile(`audio/silence-${n}.mp3`, my, 1, 'silence');
       if (r === 'error') return wait(left, my);
       if (!r) return false;
       left -= n;
@@ -328,7 +344,7 @@ async function playItem(item, my, withRef) {
     emit();
     const key = fileKey(item);
     let r = true;
-    if (withRef) r = await playFile(`audio/ref/${key}.mp3`, my, s.rate);
+    if (withRef) r = await playFile(`audio/ref/${key}.mp3`, my, s.rate, 'ref');
     if (r === true) r = await playFile(`audio/${key}.mp3`, my, s.rate);
     if (r !== 'error') return r;
     if (!ttsSupported) {

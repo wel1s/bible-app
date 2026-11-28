@@ -74,6 +74,23 @@ pip install piper-tts      # + ffmpeg
 npm run build && npm run build:audio
 ```
 
+## Design et images
+
+Le design (tons chauds, cartes photo, lecteur plein écran) utilise les polices libres **Plus Jakarta Sans**
+et **Lora** (SIL Open Font License, dossier `fonts/`).
+
+Chaque thème a une image libre de droits venant de **Wikimedia Commons** : photos (domaine public, CC0,
+CC BY, CC BY-SA) et peintures classiques du domaine public (Rembrandt, Dürer, Van Gogh, Millet,
+Velázquez, Honthorst, Ford Madox Brown). Les auteurs et licences sont listés dans l'application
+(lien « Crédits » en bas de l'accueil, bouton ⓘ sur chaque thème) et dans `data/images.json`.
+
+Changer l'image d'un thème : modifier le nom du fichier Commons dans `tools/theme-images.json`,
+supprimer `img/themes/<thème>*.webp`, puis :
+
+```bash
+python3 tools/build_images.py
+```
+
 ## Ajouter ou modifier un thème
 
 Les thèmes sont définis dans [`tools/themes.mjs`](tools/themes.mjs) :

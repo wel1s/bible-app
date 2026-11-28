@@ -5,8 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Bible par thèmes</title>
     <meta name="description" content="Étudier, méditer et écouter la Bible par thèmes : amour, louange, foi, paix… (Louis Segond 1910)" />
-    <meta name="theme-color" content="#7a3e1d" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#1b1613" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f6f2ed" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#15100d" media="(prefers-color-scheme: dark)" />
+    <link rel="preload" href="fonts/plus-jakarta-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="icons/icon-180.png" />
@@ -15,40 +16,30 @@
     <link rel="stylesheet" href="css/style.css" />
   </head>
   <body>
-    <header class="topbar">
-      <a class="brand" href="#/" aria-label="Accueil">
-        <img src="icons/icon.svg" alt="" width="30" height="30" />
-        <span>Bible par thèmes</span>
-      </a>
-      <nav class="topnav">
-        <a href="#/" data-nav="home">Thèmes</a>
-        <a href="#/recherche" data-nav="search">Recherche</a>
-        <a href="#/lire/43/1" data-nav="read">Bible</a>
-        <a href="#/mes-versets" data-nav="mine">Mes versets</a>
-      </nav>
-    </header>
-
     <main id="view" tabindex="-1"></main>
 
-    <!-- Lecteur audio -->
+    <!-- Navigation -->
+    <nav class="tabbar" aria-label="Navigation principale">
+      <a href="#/" data-nav="home"><span class="ti"><svg viewBox="0 0 24 24"><path d="M12 3 2.5 10.5l1.2 1.6L5 11.1V20a1 1 0 0 0 1 1h4.5v-6h3v6H18a1 1 0 0 0 1-1v-8.9l1.3 1 1.2-1.6z"/></svg></span>Accueil</a>
+      <a href="#/recherche" data-nav="search"><span class="ti"><svg viewBox="0 0 24 24"><path d="M10.5 3a7.5 7.5 0 0 1 5.96 12.05l4.25 4.24-1.42 1.42-4.24-4.25A7.5 7.5 0 1 1 10.5 3zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z"/></svg></span>Recherche</a>
+      <a href="#/lire/43/1" data-nav="read"><span class="ti"><svg viewBox="0 0 24 24"><path d="M12 6.3C10.3 5 8 4.4 5.5 4.4c-1.2 0-2.4.2-3.5.6v14.2c1.1-.4 2.3-.6 3.5-.6 2.5 0 4.8.7 6.5 2 1.7-1.3 4-2 6.5-2 1.2 0 2.4.2 3.5.6V5c-1.1-.4-2.3-.6-3.5-.6-2.5 0-4.8.6-6.5 1.9zm-1 11.4c-1.6-.8-3.5-1.2-5.5-1.2-.5 0-1 0-1.5.1V6.5c.5-.1 1-.1 1.5-.1 2 0 3.9.5 5.5 1.4zm9-1.1c-.5-.1-1-.1-1.5-.1-2 0-3.9.4-5.5 1.2V7.8c1.6-.9 3.5-1.4 5.5-1.4.5 0 1 0 1.5.1z"/></svg></span>Bible</a>
+      <a href="#/mes-versets" data-nav="mine"><span class="ti"><svg viewBox="0 0 24 24"><path d="M12 21.4 10.6 20C5.4 15.4 2 12.3 2 8.5 2 5.4 4.4 3 7.5 3c1.7 0 3.4.8 4.5 2.1C13.1 3.8 14.8 3 16.5 3 19.6 3 22 5.4 22 8.5c0 3.8-3.4 6.9-8.6 11.5z"/></svg></span>Mes versets</a>
+    </nav>
+
+    <!-- Mini-lecteur -->
     <section id="player" class="player" hidden aria-label="Lecteur audio">
-      <button class="player-info" id="pl-open" title="Mode méditation">
+      <img class="player-thumb" id="pl-thumb" alt="" />
+      <button class="player-info" id="pl-open" title="Ouvrir le lecteur">
         <span class="pl-title" id="pl-title"></span>
         <span class="pl-ref" id="pl-ref"></span>
       </button>
       <div class="player-controls">
-        <button class="icon-btn" id="pl-prev" aria-label="Passage précédent">
-          <svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zM9.5 12l8.5 6V6z" /></svg>
-        </button>
         <button class="icon-btn play" id="pl-toggle" aria-label="Lecture">
           <svg class="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
           <svg class="i-pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
         </button>
         <button class="icon-btn" id="pl-next" aria-label="Passage suivant">
           <svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z" /></svg>
-        </button>
-        <button class="icon-btn" id="pl-settings" aria-label="Réglages audio">
-          <svg viewBox="0 0 24 24"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z" /></svg>
         </button>
         <button class="icon-btn" id="pl-close" aria-label="Fermer le lecteur">
           <svg viewBox="0 0 24 24"><path d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z" /></svg>
@@ -57,47 +48,64 @@
       <div class="pl-progress"><div id="pl-bar"></div></div>
     </section>
 
-    <!-- Mode méditation -->
-    <section id="meditation" class="meditation" hidden aria-label="Mode méditation">
+    <!-- Lecteur plein écran / méditation -->
+    <section id="meditation" class="meditation" hidden aria-label="Lecteur et méditation">
+      <img class="med-bg" id="med-bg" alt="" />
+      <div class="med-shade"></div>
       <div class="med-top">
+        <button class="round glass" id="med-close" aria-label="Réduire le lecteur">
+          <svg viewBox="0 0 24 24"><path d="M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z" /></svg>
+        </button>
         <span id="med-title"></span>
-        <button class="icon-btn" id="med-close" aria-label="Fermer la méditation">
-          <svg viewBox="0 0 24 24"><path d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z" /></svg>
+        <button class="round glass" id="med-settings" aria-label="Réglages de l'écoute">
+          <svg viewBox="0 0 24 24"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z" /></svg>
         </button>
       </div>
       <div class="med-body">
-        <p class="med-ref" id="med-ref"></p>
+        <div class="med-head">
+          <span class="pill" id="med-ref"></span>
+          <button class="round glass" id="med-fav" aria-label="Garder dans mes versets">
+            <svg viewBox="0 0 24 24"><path d="M12 21.4 10.6 20C5.4 15.4 2 12.3 2 8.5 2 5.4 4.4 3 7.5 3c1.7 0 3.4.8 4.5 2.1C13.1 3.8 14.8 3 16.5 3 19.6 3 22 5.4 22 8.5c0 3.8-3.4 6.9-8.6 11.5z" /></svg>
+          </button>
+        </div>
         <blockquote class="med-text" id="med-text"></blockquote>
-        <p class="med-chapter-wrap"><button class="btn ghost" id="med-chapter">📖 Lire tout le chapitre</button></p>
+        <button class="med-link" id="med-chapter">Lire tout le chapitre</button>
         <p class="med-status" id="med-status"></p>
-        <details class="med-guide">
-          <summary>Pistes pour méditer</summary>
-          <ol>
-            <li><strong>Lire</strong> lentement, deux ou trois fois. Quel mot vous touche ?</li>
-            <li><strong>Comprendre</strong> : que dit ce passage de Dieu ? de moi ?</li>
-            <li><strong>Prier</strong> : transformez ce verset en prière personnelle.</li>
-            <li><strong>Vivre</strong> : quelle réponse concrète aujourd'hui ?</li>
-          </ol>
-        </details>
-        <label class="med-note">
-          <span>Ma méditation</span>
-          <textarea id="med-note" rows="3" placeholder="Ce que Dieu me dit à travers ce passage…"></textarea>
-        </label>
+        <div class="med-progress"><span id="med-cur">0:00</span><div class="med-track"><div id="med-bar"></div></div><span id="med-dur"></span></div>
+        <div class="med-tiles">
+          <button class="tile" id="med-rate"><span><svg viewBox="0 0 24 24"><path d="M12 4a9 9 0 0 0-8 13.1l1.7-1A7 7 0 1 1 19 12h2a9 9 0 0 0-9-8zm4.2 4.4-5.6 4.2a1.6 1.6 0 1 0 2 2l3.6-6.2z"/></svg>Vitesse</span><b id="med-rate-v"></b></button>
+          <button class="tile" id="med-gap"><span><svg viewBox="0 0 24 24"><path d="M6 2h12v6l-4 4 4 4v6H6v-6l4-4-4-4zm2 2v3.2L12 11l4-3.8V4zm4 9-4 3.8V20h8v-3.2z"/></svg>Silence</span><b id="med-gap-v"></b></button>
+          <button class="tile" id="med-note-btn"><span><svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75zM20.7 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75z"/></svg>Ma note</span><b id="med-note-v"></b></button>
+        </div>
+        <div class="med-controls">
+          <button class="round glass small" id="med-sleep" aria-label="Arrêt automatique">
+            <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16zm-1 3v6l5 3 1-1.7-4-2.3V7z"/></svg>
+            <span class="sleep-label" id="med-sleep-v"></span>
+          </button>
+          <button class="round glass" id="med-prev" aria-label="Passage précédent">
+            <svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zM9.5 12l8.5 6V6z" /></svg>
+          </button>
+          <button class="round big" id="med-toggle" aria-label="Lecture">
+            <svg class="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
+            <svg class="i-pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
+          </button>
+          <button class="round glass" id="med-next" aria-label="Passage suivant">
+            <svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z" /></svg>
+          </button>
+          <button class="round glass small" id="med-stop" aria-label="Arrêter">
+            <svg viewBox="0 0 24 24"><path d="M7 7h10v10H7z" /></svg>
+          </button>
+        </div>
       </div>
-      <div class="med-controls">
-        <button class="icon-btn" id="med-prev" aria-label="Passage précédent">
-          <svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zM9.5 12l8.5 6V6z" /></svg>
-        </button>
-        <button class="icon-btn play big" id="med-toggle" aria-label="Lecture">
-          <svg class="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
-          <svg class="i-pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
-        </button>
-        <button class="icon-btn" id="med-next" aria-label="Passage suivant">
-          <svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z" /></svg>
-        </button>
-        <button class="icon-btn" id="med-fav" aria-label="Ajouter à mes versets">
-          <svg viewBox="0 0 24 24"><path d="M12 21.4 10.6 20C5.4 15.4 2 12.3 2 8.5 2 5.4 4.4 3 7.5 3c1.7 0 3.4.8 4.5 2.1C13.1 3.8 14.8 3 16.5 3 19.6 3 22 5.4 22 8.5c0 3.8-3.4 6.9-8.6 11.5z" /></svg>
-        </button>
+      <div class="med-sheet" id="med-sheet" hidden>
+        <h3>Ma méditation <button class="round glass" id="med-sheet-close" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z" /></svg></button></h3>
+        <textarea id="med-note" rows="4" placeholder="Ce que Dieu me dit à travers ce passage…"></textarea>
+        <ol>
+          <li><strong>Lire</strong> lentement, deux ou trois fois. Quel mot vous touche ?</li>
+          <li><strong>Comprendre</strong> : que dit ce passage de Dieu ? de moi ?</li>
+          <li><strong>Prier</strong> : transformez ce verset en prière personnelle.</li>
+          <li><strong>Vivre</strong> : quelle réponse concrète aujourd'hui ?</li>
+        </ol>
       </div>
     </section>
 
@@ -144,6 +152,17 @@
         <label>Taille du texte
           <input type="range" id="set-font" min="0.85" max="1.5" step="0.05" />
         </label>
+        <button class="btn primary" value="close">Fermer</button>
+      </form>
+    </dialog>
+
+    <!-- Crédits des images -->
+    <dialog id="credits" class="sheet">
+      <form method="dialog">
+        <h2>Crédits</h2>
+        <p class="hint">Texte biblique : Louis Segond 1910 (domaine public). Voix des versets clés : « siwis » (Piper, données SIWIS, CC BY 4.0).
+          Polices : Plus Jakarta Sans et Lora (SIL Open Font License). Images : Wikimedia Commons.</p>
+        <ul id="credits-list"></ul>
         <button class="btn primary" value="close">Fermer</button>
       </form>
     </dialog>

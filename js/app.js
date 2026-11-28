@@ -4,13 +4,15 @@ import {
   queryToPatterns, matchRanges, matchThemes, testamentOf,
 } from './bible.js';
 import { store, passageKey } from './store.js';
-import { player, ttsSupported, frenchVoices, setAudioManifest, playlistHasFiles } from './audio.js';
+import { player, ttsSupported, frenchVoices, setAudioManifest, playlistHasFiles, listDuration, textProgress } from './audio.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const view = $('#view');
 const PAGE = 60;
 
 let THEMES = [];
+let CREDITS = {};
+const PASSAGE_THEME = new Map(); // passage -> thème (pour choisir une image)
 let currentList = null; // playlist de la vue affichée
 let cleanup = [];
 
@@ -31,8 +33,47 @@ const ICONS = {
   note: '<svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75zM20.7 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75z"/></svg>',
   book: '<svg viewBox="0 0 24 24"><path d="M21 5c-1.1-.35-2.3-.5-3.5-.5-1.95 0-4.05.4-5.5 1.5-1.45-1.1-3.55-1.5-5.5-1.5S2.45 4.9 1 6v14.65c0 .25.25.5.5.5.1 0 .15-.05.25-.05C3.1 20.45 5.05 20 6.5 20c1.95 0 4.05.4 5.5 1.5 1.35-.85 3.8-1.5 5.5-1.5 1.65 0 3.35.3 4.75 1.05.1.05.15.05.25.05.25 0 .5-.25.5-.5V6c-.6-.45-1.25-.75-2-1zm0 13.5c-1.1-.35-2.3-.5-3.5-.5-1.7 0-4.15.65-5.5 1.5V8c1.35-.85 3.8-1.5 5.5-1.5 1.2 0 2.4.15 3.5.5z"/></svg>',
   medit: '<svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 1 1 0 6 3 3 0 0 1 0-6zm9 14v-2c-2.2 0-4.2-1-5.6-2.6l-1.3-1.6A2 2 0 0 0 12.5 9h-1a2 2 0 0 0-1.6.8L8.6 11.4A7.4 7.4 0 0 1 3 14v2c2.8 0 5.3-1.2 7-3.1V15l-4 4v1h12v-1l-4-4v-2.1c1.7 1.9 4.2 3.1 7 3.1z"/></svg>',
+  info: '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16zm-1 7v6h2v-6zm0-4v2h2V7z"/></svg>',
+  search: '<svg viewBox="0 0 24 24"><path d="M10.5 3a7.5 7.5 0 0 1 5.96 12.05l4.25 4.24-1.42 1.42-4.24-4.25A7.5 7.5 0 1 1 10.5 3zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z"/></svg>',
+  back: '<svg viewBox="0 0 24 24"><path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4-4.6-4.6z"/></svg>',
+  arrow: '<svg viewBox="0 0 24 24"><path d="M12 4 10.6 5.4l5.6 5.6H4v2h12.2l-5.6 5.6L12 20l8-8z"/></svg>',
+  lock: '<svg viewBox="0 0 24 24"><path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 5a3 3 0 1 1 6 0v3H9zm3 7a2 2 0 0 1 1 3.7V20h-2v-2.3A2 2 0 0 1 12 14z"/></svg>',
+  phone: '<svg viewBox="0 0 24 24"><path d="M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 3v13h10V5zm5 14.2a1 1 0 1 0 0 .01z"/></svg>',
   headphones: '<svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0-9 9v7a2 2 0 0 0 2 2h2v-8H5v-1a7 7 0 0 1 14 0v1h-2v8h2a2 2 0 0 0 2-2v-7a9 9 0 0 0-9-9z"/></svg>',
 };
+
+// ---- images des thèmes ------------------------------------------------------------
+const themeImg = (id, small = false) => `img/themes/${id}${small ? '-sm' : ''}.webp`;
+// cadrage des images (zone importante à garder visible)
+const FOCUS = { grace: '50% 10%', louange: '50% 22%', misericorde: '50% 30%', 'vie-eternelle': '50% 70%' };
+const focus = (id) => (FOCUS[id] ? ` style="object-position:${FOCUS[id]}"` : '');
+/** Image associée à un passage : celle de la liste (thème) ou du premier thème qui contient ce passage. */
+const imageFor = (list, p) => list?.theme || (p && PASSAGE_THEME.get(passageKey(p))) || 'parole';
+
+const CATEGORIES = [
+  ['tous', 'Tous', null],
+  ['dieu', 'Qui est Dieu', ['amour', 'misericorde', 'fidelite', 'grace', 'saint-esprit', 'parole']],
+  ['coeur', 'Paix du cœur', ['paix', 'joie', 'esperance', 'consolation', 'force', 'protection', 'guerison']],
+  ['vie', 'Vie avec Dieu', ['priere', 'louange', 'reconnaissance', 'foi', 'pardon', 'humilite', 'patience', 'sagesse']],
+  ['promesses', 'Promesses', ['provision', 'protection', 'guerison', 'vie-eternelle', 'fidelite']],
+];
+let homeCat = 'tous';
+
+const fmtMin = (sec) => (sec >= 90 ? `${Math.round(sec / 60)} min` : `${Math.max(1, Math.round(sec))} s`);
+const fmtTime = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+const themeList = (t) => ({ id: `theme:${t.id}`, title: t.name, theme: t.id, items: t.passages, route: `#/theme/${t.id}` });
+
+function themeCard(t) {
+  const dur = listDuration(t.passages);
+  return `<article class="tcard" data-id="${t.id}">
+    <img src="${themeImg(t.id, true)}" alt="" loading="lazy"${focus(t.id)} />
+    <a class="tcard-link" href="#/theme/${t.id}">
+      <span class="tcard-title">${esc(t.name)}</span>
+      <span class="tcard-meta">${t.passages.length} passages${dur ? ` · ${fmtMin(dur)}` : ''}</span>
+    </a>
+    <button class="tcard-play" data-play-theme="${t.id}" aria-label="Écouter le thème ${esc(t.name)}">${ICONS.play}</button>
+  </article>`;
+}
 
 // ---- rendu d'un passage ---------------------------------------------------------
 function highlight(text, patterns) {
@@ -140,55 +181,59 @@ function verseOfTheDay() {
   return all[(day * 7919) % all.length];
 }
 
+function greeting() {
+  const h = new Date().getHours();
+  return h < 5 ? 'Bonsoir' : h < 12 ? 'Bonjour' : h < 18 ? 'Bon après-midi' : 'Bonsoir';
+}
+
 function viewHome() {
   const votd = verseOfTheDay();
   const last = THEMES.find((t) => t.id === store.lastTheme);
-  currentList = { id: 'votd', title: 'Verset du jour', items: [votd.p] };
+  currentList = { id: 'votd', title: 'Verset du jour', theme: votd.t.id, items: [votd.p] };
   view.innerHTML = `
-    <section class="hero">
-      <h1>Méditer la Parole, thème par thème</h1>
-      <p>Choisissez un thème, lisez les versets, écoutez-les et prenez le temps de méditer.
-        Cherchez aussi un mot ou une référence.</p>
-      <form class="searchbox" id="home-search" role="search">
-        <input name="q" type="search" autocomplete="off" placeholder="amour, louange, Jean 3:16…" aria-label="Rechercher" />
-        <button class="btn primary">Chercher</button>
-      </form>
-    </section>
-
-    <section class="votd" style="--c:${votd.t.color}">
-      <div class="votd-head"><span>Verset du jour</span><a href="#/theme/${votd.t.id}">${votd.t.icon} ${esc(votd.t.name)}</a></div>
-      <blockquote class="clickable" id="votd-text" title="Toucher pour lire tout le chapitre">${passageText(votd.p)}</blockquote>
-      <div class="votd-foot">
-        <a class="ref" href="${chapterHref(votd.p)}">${esc(formatRef(votd.p.b, votd.p.c, votd.p.f, votd.p.t))}</a>
-        <span>
-          <button class="btn ghost" data-votd="play">${ICONS.play} Écouter</button>
-          <button class="btn ghost" data-votd="meditate">${ICONS.medit} Méditer</button>
-        </span>
+    <section class="home-hero">
+      <img class="hero-img" src="${themeImg(votd.t.id)}" alt=""${focus(votd.t.id)} />
+      <div class="hero-shade"></div>
+      <div class="hh-top">
+        <a class="logo" href="#/"><img src="icons/icon-192.png" alt="" />Bible par thèmes</a>
+        <a class="round glass" href="#/recherche" aria-label="Rechercher">${ICONS.search}</a>
+      </div>
+      <p class="greet">${greeting()} !</p>
+      <p class="greet-sub">${last ? 'Heureux de vous revoir' : 'Étudier, écouter et méditer la Parole'}</p>
+      <div class="hh-spacer"></div>
+      <a class="pill" href="#/theme/${votd.t.id}">Verset du jour</a>
+      <h1 class="hh-title">${esc(votd.t.name)}</h1>
+      <p class="hh-verse" id="votd-text" title="Toucher pour lire tout le chapitre">${passageText(votd.p)}</p>
+      <a class="hh-ref" href="${chapterHref(votd.p)}">${esc(formatRef(votd.p.b, votd.p.c, votd.p.f, votd.p.t))}</a>
+      <div class="hh-actions">
+        <button class="btn white" data-votd="play">${ICONS.play} Écouter</button>
+        <button class="btn glass" data-votd="meditate">${ICONS.medit} Méditer</button>
       </div>
     </section>
 
-    ${last ? `<a class="continue" href="#/theme/${last.id}" style="--c:${last.color}">Reprendre : <strong>${last.icon} ${esc(last.name)}</strong> →</a>` : ''}
-
-    <section>
-      <h2 class="section-title">Les thèmes</h2>
-      <div class="theme-grid">
-        ${THEMES.map(
-          (t) => `<a class="theme-card" href="#/theme/${t.id}" style="--c:${t.color}">
-            <span class="ic" aria-hidden="true">${t.icon}</span>
-            <span class="nm">${esc(t.name)}</span>
-            <span class="ds">${esc(t.description)}</span>
-            <span class="ct">${t.passages.length} passages clés</span>
-          </a>`,
-        ).join('')}
-      </div>
-    </section>
+    <h2 class="ask">De quoi votre <em>âme</em> a-t-elle besoin aujourd’hui ?</h2>
+    <div class="chips" id="cats">
+      ${CATEGORIES.map(([k, l]) => `<button class="chip${k === homeCat ? ' on' : ''}" data-cat="${k}">${l}</button>`).join('')}
+    </div>
+    ${last ? `<a class="continue" href="#/theme/${last.id}">
+        <img src="${themeImg(last.id, true)}" alt="" />
+        <span><small>Reprendre</small><strong>${esc(last.name)}</strong></span>
+        <span class="round">${ICONS.arrow}</span></a>` : ''}
+    <div class="tgrid" id="tgrid">${THEMES.map(themeCard).join('')}</div>
     ${footerHTML()}`;
 
-  $('#home-search').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const q = new FormData(e.target).get('q').trim();
-    if (q) location.hash = `#/recherche?q=${encodeURIComponent(q)}`;
-  });
+  const filter = () => {
+    const ids = CATEGORIES.find((c) => c[0] === homeCat)[2];
+    view.querySelectorAll('.tcard').forEach((c) => (c.hidden = Boolean(ids) && !ids.includes(c.dataset.id)));
+    view.querySelectorAll('[data-cat]').forEach((b) => b.classList.toggle('on', b.dataset.cat === homeCat));
+  };
+  $('#cats').onclick = (e) => {
+    const b = e.target.closest('[data-cat]');
+    if (!b) return;
+    homeCat = b.dataset.cat;
+    filter();
+  };
+  filter();
   $('#votd-text').onclick = () => !window.getSelection()?.toString() && openChapter(votd.p);
   view.querySelectorAll('[data-votd]').forEach((b) =>
     b.addEventListener('click', () => {
@@ -199,18 +244,18 @@ function viewHome() {
 }
 
 function footerHTML() {
-  return `<footer class="foot">Texte biblique : Louis Segond 1910 (domaine public).
-    Audio des versets clés : voix « siwis » (Piper, données SIWIS, CC-BY 4.0) ; ailleurs, voix de votre appareil.</footer>`;
+  return `<footer class="foot">Louis Segond 1910 (domaine public) · Images : Wikimedia Commons ·
+    <button data-credits>Crédits</button></footer>`;
 }
 
 /** Indique si la liste peut être écoutée écran éteint. */
 function audioNote(list) {
   if (!list?.items.length) return '';
   if (playlistHasFiles(list)) {
-    return `<p class="audio-note ok">🔒 Écoute possible <strong>écran éteint</strong> ou en utilisant d'autres applications.</p>`;
+    return `<p class="audio-note ok">${ICONS.lock}<span>Écoute possible <strong>écran éteint</strong> ou en utilisant d'autres applications.</span></p>`;
   }
-  return `<p class="audio-note">📱 Ici, la lecture utilise la voix du téléphone : <strong>gardez l'écran allumé</strong> pendant l'écoute.
-    Les <a href="#/">versets clés des thèmes</a> s'écoutent aussi écran éteint.</p>`;
+  return `<p class="audio-note">${ICONS.phone}<span>Ici, la lecture utilise la voix du téléphone : <strong>gardez l'écran allumé</strong> pendant l'écoute.
+    Les <a href="#/">versets clés des thèmes</a> s'écoutent aussi écran éteint.</span></p>`;
 }
 
 async function viewTheme(id, tab, params) {
@@ -219,13 +264,22 @@ async function viewTheme(id, tab, params) {
   store.setLastTheme(id);
   const testament = params.get('t') || '';
   view.innerHTML = `
-    <section class="theme-hero" style="--c:${theme.color}">
-      <a class="back" href="#/">← Tous les thèmes</a>
-      <div class="theme-title"><span class="ic">${theme.icon}</span><h1>${esc(theme.name)}</h1></div>
+    <section class="theme-hero">
+      <img class="hero-img" src="${themeImg(theme.id)}" alt=""${focus(theme.id)} />
+      <div class="hero-shade"></div>
+      <div class="hh-top">
+        <a class="round glass" href="#/" aria-label="Tous les thèmes">${ICONS.back}</a>
+        <button class="round glass" data-credits="${theme.id}" aria-label="Crédit de l'image">${ICONS.info}</button>
+      </div>
+      <h1>${esc(theme.name)}</h1>
       <p>${esc(theme.description)}</p>
-      <div class="hero-actions">
-        <button class="btn primary" id="listen-all">${ICONS.headphones} Écouter ${tab === 'bible' ? 'ces versets' : 'les versets clés'}</button>
-        <button class="btn light" id="meditate-all">${ICONS.medit} Méditer un à un</button>
+      <div class="theme-meta">
+        <span class="pill">${theme.passages.length} passages clés</span>
+        ${listDuration(theme.passages) ? `<span class="pill">${fmtMin(listDuration(theme.passages))} d’écoute</span>` : ''}
+      </div>
+      <div class="hh-actions">
+        <button class="btn white" id="listen-all">${ICONS.play} ${tab === 'bible' ? 'Écouter ces versets' : 'Écouter'}</button>
+        <button class="btn glass" id="meditate-all">${ICONS.medit} Méditer un à un</button>
       </div>
     </section>
     <nav class="tabs" role="tablist">
@@ -238,7 +292,7 @@ async function viewTheme(id, tab, params) {
   const listEl = $('#theme-list');
   let list;
   if (tab !== 'bible') {
-    list = { id: `theme:${id}`, title: theme.name, items: theme.passages, route: location.hash };
+    list = themeList(theme);
     currentList = list;
     $('#theme-filters').innerHTML = audioNote(list);
     renderList(listEl, list);
@@ -269,6 +323,7 @@ async function viewTheme(id, tab, params) {
     list = {
       id: `theme:${id}:bible:${testament}`,
       title: `${theme.name} — toute la Bible`,
+      theme: theme.id,
       items: filtered.map(verseToPassage),
       route: location.hash,
     };
@@ -304,14 +359,13 @@ function sampleWords(theme) {
 async function viewSearch(params) {
   const q = params.get('q') || '';
   view.innerHTML = `
-    <section class="page-head">
-      <h1>Recherche</h1>
-      <form class="searchbox" id="search-form" role="search">
-        <input name="q" type="search" autocomplete="off" value="${esc(q)}" placeholder="amour, « ne crains point », Psaume 23…" aria-label="Rechercher" autofocus />
-        <button class="btn primary">Chercher</button>
-      </form>
-      <p class="hint">Astuce : plusieurs mots = versets contenant tous ces mots. Entre guillemets = expression exacte. Les accents sont facultatifs.</p>
-    </section>
+    <div class="page-top"><h1>Recherche</h1></div>
+    <form class="searchbox" id="search-form" role="search">
+      ${ICONS.search}
+      <input name="q" type="search" autocomplete="off" value="${esc(q)}" placeholder="amour, « ne crains point », Psaume 23…" aria-label="Rechercher" autofocus />
+      <button class="btn primary">Chercher</button>
+    </form>
+    <p class="hint">Plusieurs mots : versets contenant tous ces mots. Entre guillemets : expression exacte. Accents facultatifs.</p>
     <div id="search-results"></div>`;
   const form = $('#search-form');
   const input = form.elements.q;
@@ -322,7 +376,7 @@ async function viewSearch(params) {
   });
   if (!q) {
     $('#search-results').innerHTML = `<div class="suggest"><h2 class="section-title">Idées de recherche</h2>
-      <div class="chips">${['amour', 'louange', 'ne crains point', 'paix', 'lumière', 'berger', 'Psaume 23', 'Jean 3:16', '1 Corinthiens 13']
+      <div class="chips" style="flex-wrap:wrap">${['amour', 'louange', 'ne crains point', 'paix', 'lumière', 'berger', 'Psaume 23', 'Jean 3:16', '1 Corinthiens 13']
         .map((s) => `<a class="chip" href="#/recherche?q=${encodeURIComponent(s)}">${esc(s)}</a>`)
         .join('')}</div></div>`;
     input.focus();
@@ -334,12 +388,12 @@ async function viewSearch(params) {
   const ref = parseRef(q);
   if (ref && ref.chapter <= 150) {
     html += `<a class="ref-jump" href="#/lire/${ref.book.id}/${ref.chapter}${ref.from ? '?v=' + ref.from : ''}">
-      ${ICONS.book} Lire <strong>${esc(formatRef(ref.book.id, ref.chapter, ref.from, ref.to))}</strong> →</a>`;
+      ${ICONS.book} <span>Lire <strong>${esc(formatRef(ref.book.id, ref.chapter, ref.from, ref.to))}</strong></span></a>`;
   }
   const themes = matchThemes(THEMES, q);
   if (themes.length) {
     html += `<h2 class="section-title">Thèmes</h2><div class="theme-row">${themes
-      .map((t) => `<a class="theme-pill" href="#/theme/${t.id}" style="--c:${t.color}">${t.icon} ${esc(t.name)}</a>`)
+      .map((t) => `<a class="theme-pill" href="#/theme/${t.id}"><img src="${themeImg(t.id, true)}" alt="" />${esc(t.name)}</a>`)
       .join('')}</div>`;
   }
   res.innerHTML = html + loadingHTML();
@@ -355,7 +409,7 @@ async function viewSearch(params) {
   currentList = list;
   const patterns = queryToPatterns(q);
   html += `<div class="results-head"><h2 class="section-title">${verses.length} verset${verses.length > 1 ? 's' : ''} contenant « ${esc(q)} »</h2>
-    ${verses.length ? `<button class="btn ghost" id="listen-results">${ICONS.headphones} Tout écouter</button>` : ''}</div>
+    ${verses.length ? `<button class="btn primary" id="listen-results">${ICONS.play} Tout écouter</button>` : ''}</div>
     ${audioNote(list)}
     <div id="result-list"></div>`;
   res.innerHTML = html;
@@ -396,16 +450,14 @@ async function viewReader(b, c, params) {
   currentList = list;
   const active = isPlayingList(list) ? player.state.index : -1;
   view.innerHTML = `
-    <section class="page-head reader-head">
-      ${returnTo ? `<a class="back-link" href="${esc(returnTo.hash)}">← Retour ${esc(backLabel(returnTo.hash))}</a>` : ''}
+    ${returnTo ? `<a class="back-link" href="${esc(returnTo.hash)}">${ICONS.back} Retour ${esc(backLabel(returnTo.hash))}</a>` : ''}
+    <div class="page-top${returnTo ? ' has-back' : ''}"><h1>${esc(formatRef(b, c))}</h1></div>
+    <section class="reader-head">
       <div class="reader-nav">
         <select id="rd-book" aria-label="Livre">${BOOKS.map((x) => `<option value="${x.id}"${x.id === b ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
         <select id="rd-chap" aria-label="Chapitre">${Array.from({ length: n }, (_, i) => `<option${i + 1 === c ? ' selected' : ''}>${i + 1}</option>`).join('')}</select>
       </div>
-      <h1>${esc(formatRef(b, c))}</h1>
-      <div class="hero-actions">
-        <button class="btn primary" id="rd-listen">${ICONS.headphones} Écouter le chapitre${v ? ` depuis le verset ${v}` : ''}</button>
-      </div>
+      <button class="btn primary" id="rd-listen">${ICONS.play} Écouter le chapitre${v ? ` depuis le verset ${v}` : ''}</button>
     </section>
     ${audioNote(list)}
     <div class="chapter">${verses
@@ -442,12 +494,10 @@ function viewMine(params) {
   const list = { id: `mine:${tab}`, title: tab === 'notes' ? 'Mes méditations' : 'Mes versets', items, route: location.hash };
   currentList = list;
   view.innerHTML = `
-    <section class="page-head">
-      <h1>Mes versets</h1>
-      <p>Les passages que vous gardez et vos notes de méditation restent sur cet appareil.</p>
-      ${items.length ? `<div class="hero-actions"><button class="btn primary" id="mine-listen">${ICONS.headphones} Tout écouter</button>
-        <button class="btn ghost" id="mine-med">${ICONS.medit} Méditer un à un</button></div>${audioNote(list)}` : ''}
-    </section>
+    <div class="page-top"><h1>Mes versets</h1></div>
+    <p class="page-sub">Les passages que vous gardez et vos notes de méditation restent sur cet appareil.</p>
+    ${items.length ? `<div class="hh-actions"><button class="btn primary" id="mine-listen">${ICONS.play} Tout écouter</button>
+      <button class="btn" id="mine-med">${ICONS.medit} Méditer un à un</button></div>${audioNote(list)}` : ''}
     <nav class="tabs" role="tablist">
       <a role="tab" href="#/mes-versets" aria-selected="${tab === 'fav'}">Gardés <span>${store.favorites().length}</span></a>
       <a role="tab" href="#/mes-versets?tab=notes" aria-selected="${tab === 'notes'}">Mes notes <span>${store.notes().length}</span></a>
@@ -474,10 +524,21 @@ function viewNotFound() {
 }
 
 // ---- actions sur les passages (délégation) -----------------------------------------
+document.addEventListener('click', (e) => {
+  const cr = e.target.closest('[data-credits]');
+  if (cr) return openCredits(cr.dataset.credits);
+  const tp = e.target.closest('[data-play-theme]');
+  if (tp) {
+    const t = THEMES.find((x) => x.id === tp.dataset.playTheme);
+    if (t) player.load(themeList(t), 0, true);
+  }
+});
+
 view.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-act]');
   if (!btn) return;
   const card = btn.closest('[data-idx]');
+  if (!card) return;
   const idx = Number(card.dataset.idx);
   const p = currentList?.items[idx];
   if (!p) return;
@@ -533,12 +594,12 @@ view.addEventListener('input', (e) => {
 // ---- lecteur ----------------------------------------------------------------------
 const pl = {
   root: $('#player'),
+  thumb: $('#pl-thumb'),
   title: $('#pl-title'),
   ref: $('#pl-ref'),
   toggle: $('#pl-toggle'),
   bar: $('#pl-bar'),
 };
-$('#pl-prev').onclick = () => player.prev();
 $('#pl-next').onclick = () => player.next();
 $('#pl-toggle').onclick = () => player.toggle();
 $('#pl-close').onclick = () => {
@@ -546,14 +607,14 @@ $('#pl-close').onclick = () => {
   closeMeditation();
 };
 $('#pl-open').onclick = () => openMeditation();
-$('#pl-settings').onclick = () => openSettings();
+pl.thumb.onclick = () => openMeditation();
 
 function statusText(s) {
   if (s.error) return s.error;
   if (s.status === 'waiting') return s.countdown > 0 ? `Silence pour méditer… ${s.countdown} s` : 'Passage suivant…';
   if (s.status === 'paused') return s.ended ? 'Terminé' : 'En pause';
-  if (s.status === 'playing') return s.background ? 'Lecture · écran éteint possible 🔒' : 'Lecture (gardez l’écran allumé)';
-  return '';
+  if (s.status === 'playing') return s.background ? 'Lecture · écran éteint possible' : 'Lecture (gardez l’écran allumé)';
+  return 'Prêt';
 }
 
 let lastIndex = -1;
@@ -574,6 +635,8 @@ player.onChange((s) => {
     t.setAttribute('aria-label', playing ? 'Pause' : 'Lecture');
   }
   pl.bar.style.width = `${((s.index + 1) / s.playlist.items.length) * 100}%`;
+  const img = themeImg(imageFor(s.playlist, cur), true);
+  if (pl.thumb.getAttribute('src') !== img) pl.thumb.src = img;
   if (s.index !== lastIndex || s.playlist !== lastList) {
     lastIndex = s.index;
     lastList = s.playlist;
@@ -581,6 +644,7 @@ player.onChange((s) => {
     renderMeditation();
   }
   $('#med-status').textContent = statusText(s);
+  updateTiles();
 });
 
 function markActive(idx, scroll) {
@@ -592,36 +656,101 @@ function markActive(idx, scroll) {
   el.classList.add('active');
   if (scroll && $('#meditation').hidden) {
     const r = el.getBoundingClientRect();
-    if (r.top < 70 || r.bottom > innerHeight - 110) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (r.top < 70 || r.bottom > innerHeight - 180) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 }
 
-// ---- méditation ----------------------------------------------------------------
+// ---- lecteur plein écran / méditation ------------------------------------------------
 const med = $('#meditation');
+let progressTimer = null;
 function openMeditation() {
   if (!player.state.playlist) return;
   med.hidden = false;
   document.body.classList.add('no-scroll');
   renderMeditation();
+  clearInterval(progressTimer);
+  progressTimer = setInterval(updateProgress, 250);
 }
 function closeMeditation() {
   med.hidden = true;
+  $('#med-sheet').hidden = true;
   document.body.classList.remove('no-scroll');
+  clearInterval(progressTimer);
 }
 function renderMeditation() {
   if (med.hidden) return;
   const p = player.current;
   if (!p) return closeMeditation();
   const s = player.state;
+  const img = themeImg(imageFor(s.playlist, p));
+  if ($('#med-bg').getAttribute('src') !== img) {
+    $('#med-bg').src = img;
+    $('#med-bg').style.objectPosition = FOCUS[imageFor(s.playlist, p)] || '';
+  }
   $('#med-title').textContent = `${s.playlist.title} · ${s.index + 1}/${s.playlist.items.length}`;
   $('#med-ref').textContent = formatRef(p.b, p.c, p.f, p.t);
-  $('#med-chapter').textContent = `📖 Lire tout le chapitre ${p.c}`;
+  $('#med-chapter').textContent = `Lire tout le chapitre ${p.c}`;
   $('#med-text').innerHTML = passageText(p);
+  $('#med-text').scrollTop = 0;
   $('#med-note').value = store.getNote(p);
   $('#med-fav').classList.toggle('on', store.isFavorite(p));
   $('#med-status').textContent = statusText(s);
+  updateTiles();
+  updateProgress();
 }
+function updateProgress() {
+  const pr = textProgress();
+  const s = player.state;
+  if (pr && player.state.status !== 'idle') {
+    $('#med-bar').style.width = `${Math.min(100, (pr.cur / pr.dur) * 100)}%`;
+    $('#med-cur').textContent = fmtTime(pr.cur);
+    $('#med-dur').textContent = fmtTime(pr.dur);
+  } else if (s.playlist) {
+    $('#med-bar').style.width = `${((s.index + 1) / s.playlist.items.length) * 100}%`;
+    $('#med-cur').textContent = `${s.index + 1}`;
+    $('#med-dur').textContent = `${s.playlist.items.length}`;
+  }
+}
+function updateTiles() {
+  const st = store.settings;
+  $('#med-rate-v').textContent = `${st.rate.toFixed(2).replace(/0$/, '').replace('.', ',')}×`;
+  $('#med-gap-v').textContent = st.gap ? `${st.gap} s` : 'Aucun';
+  const p = player.current;
+  $('#med-note-v').textContent = p && store.getNote(p) ? 'Écrite' : 'Écrire…';
+  $('#med-sleep-v').textContent = st.sleep ? `${st.sleep}′` : '';
+  $('#med-sleep').classList.toggle('on', Boolean(st.sleep));
+}
+const cycle = (list, v) => list[(list.indexOf(v) + 1) % list.length] ?? list[0];
+$('#med-rate').onclick = () => {
+  store.setSetting('rate', cycle([0.8, 0.9, 1, 1.1, 1.25], store.settings.rate));
+  updateTiles();
+  toast(`Vitesse ${store.settings.rate}× (au prochain passage)`);
+};
+$('#med-gap').onclick = () => {
+  store.setSetting('gap', cycle([0, 2, 4, 8, 15, 30, 60], store.settings.gap));
+  updateTiles();
+  toast(store.settings.gap ? `Silence de ${store.settings.gap} s entre les passages` : 'Sans silence entre les passages');
+};
+$('#med-sleep').onclick = () => {
+  store.setSetting('sleep', cycle([0, 10, 20, 30, 60], store.settings.sleep));
+  player.resetSleep();
+  updateTiles();
+  toast(store.settings.sleep ? `Arrêt automatique dans ${store.settings.sleep} min` : 'Arrêt automatique désactivé');
+};
+$('#med-note-btn').onclick = () => {
+  $('#med-sheet').hidden = false;
+  $('#med-note').focus();
+};
+$('#med-sheet-close').onclick = () => {
+  $('#med-sheet').hidden = true;
+  updateTiles();
+};
 $('#med-close').onclick = closeMeditation;
+$('#med-settings').onclick = () => openSettings();
+$('#med-stop').onclick = () => {
+  player.stop();
+  closeMeditation();
+};
 $('#med-chapter').onclick = () => {
   const p = player.current;
   if (!p) return;
@@ -651,6 +780,22 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowRight' && !med.hidden) player.next();
   if (e.key === 'ArrowLeft' && !med.hidden) player.prev();
 });
+
+// ---- crédits des images ------------------------------------------------------------
+function openCredits(themeId) {
+  const ids = themeId ? [themeId] : THEMES.map((t) => t.id);
+  $('#credits-list').innerHTML = ids
+    .map((id) => {
+      const c = CREDITS[id];
+      const t = THEMES.find((x) => x.id === id);
+      if (!c || !t) return '';
+      return `<li><strong>${esc(t.name)}</strong> : « ${esc(c.title)} », ${esc(c.author || 'auteur inconnu')}, ${esc(c.license)} —
+        <a href="${esc(c.source)}" target="_blank" rel="noopener">source</a></li>`;
+    })
+    .join('');
+  $('#credits').showModal();
+}
+$('#credits').addEventListener('click', (e) => e.target === $('#credits') && $('#credits').close());
 
 // ---- réglages ------------------------------------------------------------------
 const dlg = $('#settings');
@@ -745,8 +890,11 @@ async function route() {
 async function start() {
   applyFont();
   try {
-    [THEMES] = await Promise.all([
+    [THEMES, CREDITS] = await Promise.all([
       loadThemes(),
+      fetch('data/images.json')
+        .then((r) => (r.ok ? r.json() : {}))
+        .catch(() => ({})),
       fetch('data/audio.json')
         .then((r) => (r.ok ? r.json() : null))
         .then(setAudioManifest)
@@ -756,6 +904,7 @@ async function start() {
     view.innerHTML = `<p class="empty">${esc(e.message)}</p>`;
     return;
   }
+  for (const t of THEMES) for (const p of t.passages) if (!PASSAGE_THEME.has(passageKey(p))) PASSAGE_THEME.set(passageKey(p), t.id);
   window.addEventListener('hashchange', route);
   route();
   // précharge la Bible en arrière-plan pour la recherche et « Toute la Bible »
