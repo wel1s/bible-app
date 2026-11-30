@@ -16,6 +16,7 @@ const defaults = () => ({
   },
   lastTheme: null,
   lastRead: { b: 43, c: 1 },
+  customThemes: [], // thèmes créés à partir d'une recherche intelligente
 });
 
 let state = defaults();
@@ -72,6 +73,15 @@ export const store = {
   },
   setLastRead(b, c) {
     state.lastRead = { b, c };
+    save();
+  },
+  customThemes: () => state.customThemes || [],
+  saveCustomTheme(theme) {
+    state.customThemes = [theme, ...(state.customThemes || []).filter((t) => t.id !== theme.id)];
+    save();
+  },
+  deleteCustomTheme(id) {
+    state.customThemes = (state.customThemes || []).filter((t) => t.id !== id);
     save();
   },
   setLastTheme(id) {

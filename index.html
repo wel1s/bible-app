@@ -156,6 +156,36 @@
       </form>
     </dialog>
 
+    <!-- Réglages de la recherche intelligente -->
+    <dialog id="ai-settings" class="sheet">
+      <form method="dialog">
+        <h2>Recherche intelligente</h2>
+        <p class="hint">Choisissez le service d'IA et collez votre clé personnelle. Elle reste uniquement sur cet appareil ;
+          la recherche part directement de votre téléphone vers le service choisi.</p>
+        <div class="seg">
+          <label><input type="radio" name="ai-provider" value="gemini" /><span><b>Google Gemini</b><small>Gratuit (limites par jour)</small></span></label>
+          <label><input type="radio" name="ai-provider" value="grok" /><span><b>Grok (xAI)</b><small>Payant (crédits)</small></span></label>
+        </div>
+        <label>Clé API
+          <input type="password" id="ai-key" autocomplete="off" spellcheck="false" placeholder="Collez votre clé ici" />
+        </label>
+        <p class="hint" id="ai-key-help"></p>
+        <div class="row">
+          <button class="btn" id="ai-test" type="button">Vérifier la clé</button>
+          <span class="ai-status" id="ai-status" role="status"></span>
+        </div>
+        <label>Modèle
+          <select id="ai-model"></select>
+        </label>
+        <p class="hint" id="ai-privacy"></p>
+        <div class="row">
+          <button class="btn primary" id="ai-save">Enregistrer</button>
+          <button class="btn ghost" id="ai-forget" type="button">Effacer la clé</button>
+          <button class="btn ghost" value="close">Annuler</button>
+        </div>
+      </form>
+    </dialog>
+
     <!-- Crédits des images -->
     <dialog id="credits" class="sheet">
       <form method="dialog">

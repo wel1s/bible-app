@@ -1,5 +1,5 @@
 // Service worker : l'application et la Bible complète restent disponibles hors connexion.
-const VERSION = 'v5';
+const VERSION = 'v6';
 const CACHE = `bible-themes-${VERSION}`;
 const ASSETS = [
   './',
@@ -11,6 +11,7 @@ const ASSETS = [
   'js/books.js',
   'js/store.js',
   'js/speech-text.js',
+  'js/ai.js',
   'data/audio.json',
   'data/images.json',
   'fonts/plus-jakarta-sans-latin-400-normal.woff2',

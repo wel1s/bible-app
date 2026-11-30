@@ -93,3 +93,25 @@ test('images : chaque thème a sa photo et ses crédits', async () => {
     assert.ok(!('icon' in t), `plus d'emoji pour ${t.id}`);
   }
 });
+
+test('recherche intelligente : vérification des références proposées par l’IA', async () => {
+  const { verifyPassages } = await import('../js/ai.js');
+  const bible = JSON.parse(readFileSync(new URL('../data/bible.json', import.meta.url))).b;
+  const chapter = (b, c) => bible[b - 1]?.[c - 1] || null;
+  const { passages, rejected } = verifyPassages(
+    [
+      { ref: '1 Corinthiens 14:40', extrait: 'Mais que tout se fasse avec bienséance et avec ordre', raison: 'ordre' },
+      // numérotation « hébraïque » (Ps 51:12) : doit être recalée sur 51:10
+      { ref: 'Psaume 51:12', extrait: 'O Dieu! crée en moi un coeur pur', raison: 'cœur pur' },
+      { ref: 'Luc 14:28-30', extrait: 'Car, lequel de vous, s’il veut bâtir une tour', raison: 'prévoir' },
+      { ref: 'Jean 3:16', extrait: 'Au commencement était la Parole', raison: 'mauvais extrait' }, // rejeté
+      { ref: 'Livre Inconnu 2:3', extrait: 'x', raison: 'inexistant' }, // rejeté
+      { ref: 'Jude 1:99', extrait: 'x', raison: 'hors limites' }, // rejeté
+    ],
+    chapter,
+  );
+  assert.deepEqual(passages.map((p) => `${p.b}:${p.c}:${p.f}-${p.t}`), ['46:14:40-40', '19:51:10-10', '42:14:28-30']);
+  assert.equal(rejected, 3);
+  assert.ok(passages[1].x[0].includes('crée en moi un coeur pur'));
+  assert.equal(passages[0].why, 'ordre');
+});

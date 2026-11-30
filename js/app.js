@@ -4,6 +4,7 @@ import {
   queryToPatterns, matchRanges, matchThemes, testamentOf,
 } from './bible.js';
 import { store, passageKey } from './store.js';
+import { aiConfig, aiSearch, listModels, PROVIDERS, AIError } from './ai.js';
 import { player, ttsSupported, frenchVoices, setAudioManifest, playlistHasFiles, listDuration, textProgress } from './audio.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -33,6 +34,9 @@ const ICONS = {
   note: '<svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75zM20.7 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75z"/></svg>',
   book: '<svg viewBox="0 0 24 24"><path d="M21 5c-1.1-.35-2.3-.5-3.5-.5-1.95 0-4.05.4-5.5 1.5-1.45-1.1-3.55-1.5-5.5-1.5S2.45 4.9 1 6v14.65c0 .25.25.5.5.5.1 0 .15-.05.25-.05C3.1 20.45 5.05 20 6.5 20c1.95 0 4.05.4 5.5 1.5 1.35-.85 3.8-1.5 5.5-1.5 1.65 0 3.35.3 4.75 1.05.1.05.15.05.25.05.25 0 .5-.25.5-.5V6c-.6-.45-1.25-.75-2-1zm0 13.5c-1.1-.35-2.3-.5-3.5-.5-1.7 0-4.15.65-5.5 1.5V8c1.35-.85 3.8-1.5 5.5-1.5 1.2 0 2.4.15 3.5.5z"/></svg>',
   medit: '<svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 1 1 0 6 3 3 0 0 1 0-6zm9 14v-2c-2.2 0-4.2-1-5.6-2.6l-1.3-1.6A2 2 0 0 0 12.5 9h-1a2 2 0 0 0-1.6.8L8.6 11.4A7.4 7.4 0 0 1 3 14v2c2.8 0 5.3-1.2 7-3.1V15l-4 4v1h12v-1l-4-4v-2.1c1.7 1.9 4.2 3.1 7 3.1z"/></svg>',
+  spark: '<svg viewBox="0 0 24 24"><path d="M10 2.5 11.8 8l5.7 1.9-5.7 1.9L10 17.4l-1.8-5.6L2.5 9.9 8.2 8zm8 10 .9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9z"/></svg>',
+  trash: '<svg viewBox="0 0 24 24"><path d="M9 3h6l1 1h4v2H4V4h4zm-3 5h12l-1 13H7z"/></svg>',
+  save: '<svg viewBox="0 0 24 24"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/></svg>',
   info: '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16zm-1 7v6h2v-6zm0-4v2h2V7z"/></svg>',
   search: '<svg viewBox="0 0 24 24"><path d="M10.5 3a7.5 7.5 0 0 1 5.96 12.05l4.25 4.24-1.42 1.42-4.24-4.25A7.5 7.5 0 1 1 10.5 3zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z"/></svg>',
   back: '<svg viewBox="0 0 24 24"><path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4-4.6-4.6z"/></svg>',
@@ -103,6 +107,7 @@ function passageCard(p, idx, opts = {}) {
       <a class="ref" href="${chapterHref(p)}" data-act="chapter" title="Lire tout le chapitre">${esc(ref)}</a>
       ${opts.badge ? `<span class="badge">${esc(opts.badge)}</span>` : ''}
     </header>
+    ${p.why ? `<p class="why">${ICONS.spark}<span>${esc(p.why)}</span></p>` : ''}
     <p class="text" data-act="chapter" title="Toucher pour lire tout le chapitre">${passageText(p, opts.patterns)}</p>
     ${note ? `<p class="note-preview">✎ ${esc(note)}</p>` : ''}
     <div class="actions">
@@ -219,6 +224,13 @@ function viewHome() {
         <img src="${themeImg(last.id, true)}" alt="" />
         <span><small>Reprendre</small><strong>${esc(last.name)}</strong></span>
         <span class="round">${ICONS.arrow}</span></a>` : ''}
+    ${store.customThemes().length ? `<h2 class="section-title">Mes thèmes</h2>
+      <div class="tgrid">${store.customThemes().map((t) => `<article class="tcard">
+        <img src="${themeImg(customImage(t), true)}" alt="" loading="lazy"${focus(customImage(t))} />
+        <a class="tcard-link" href="#/theme/${t.id}"><span class="tcard-title">${esc(t.name)}</span>
+          <span class="tcard-meta">${t.passages.length} passages · recherche intelligente</span></a>
+      </article>`).join('')}</div>
+      <h2 class="section-title">Tous les thèmes</h2>` : ''}
     <div class="tgrid" id="tgrid">${THEMES.map(themeCard).join('')}</div>
     ${footerHTML()}`;
 
@@ -259,6 +271,8 @@ function audioNote(list) {
 }
 
 async function viewTheme(id, tab, params) {
+  const custom = store.customThemes().find((t) => t.id === id);
+  if (custom) return viewCustomTheme(custom);
   const theme = THEMES.find((t) => t.id === id);
   if (!theme) return viewNotFound();
   store.setLastTheme(id);
@@ -356,24 +370,42 @@ function sampleWords(theme) {
   return words[theme.id] || theme.name.toLowerCase();
 }
 
+const searchHref = (q, ia) => {
+  const p = new URLSearchParams();
+  if (ia) p.set('mode', 'ia');
+  if (q) p.set('q', q);
+  const qs = p.toString();
+  return `#/recherche${qs ? '?' + qs : ''}`;
+};
+
 async function viewSearch(params) {
   const q = params.get('q') || '';
+  const ia = params.get('mode') === 'ia';
   view.innerHTML = `
     <div class="page-top"><h1>Recherche</h1></div>
+    <div class="mode-switch" role="tablist">
+      <a role="tab" href="${searchHref(q, false)}" aria-selected="${!ia}">${ICONS.search} Mots et références</a>
+      <a role="tab" href="${searchHref(q, true)}" aria-selected="${ia}">${ICONS.spark} Recherche intelligente</a>
+    </div>
     <form class="searchbox" id="search-form" role="search">
-      ${ICONS.search}
-      <input name="q" type="search" autocomplete="off" value="${esc(q)}" placeholder="amour, « ne crains point », Psaume 23…" aria-label="Rechercher" autofocus />
+      ${ia ? ICONS.spark : ICONS.search}
+      <input name="q" type="search" autocomplete="off" value="${esc(q)}" aria-label="Rechercher" autofocus
+        placeholder="${ia ? 'Une idée, une situation : organiser ma vie…' : 'amour, « ne crains point », Psaume 23…'}" />
       <button class="btn primary">Chercher</button>
     </form>
-    <p class="hint">Plusieurs mots : versets contenant tous ces mots. Entre guillemets : expression exacte. Accents facultatifs.</p>
+    <p class="hint">${
+      ia
+        ? 'Décrivez une idée ou une situation : l’IA trouve les passages qui en parlent, même sans les mêmes mots.'
+        : 'Plusieurs mots : versets contenant tous ces mots. Entre guillemets : expression exacte. Accents facultatifs.'
+    }</p>
     <div id="search-results"></div>`;
   const form = $('#search-form');
   const input = form.elements.q;
   form.addEventListener('submit', (e) => {
     e.preventDefault();
-    const nq = input.value.trim();
-    location.hash = `#/recherche${nq ? '?q=' + encodeURIComponent(nq) : ''}`;
+    location.hash = searchHref(input.value.trim(), ia);
   });
+  if (ia) return viewAISearch(q, input);
   if (!q) {
     $('#search-results').innerHTML = `<div class="suggest"><h2 class="section-title">Idées de recherche</h2>
       <div class="chips" style="flex-wrap:wrap">${['amour', 'louange', 'ne crains point', 'paix', 'lumière', 'berger', 'Psaume 23', 'Jean 3:16', '1 Corinthiens 13']
@@ -419,6 +451,114 @@ async function viewSearch(params) {
   }
   $('#listen-results').onclick = () => player.load(list, 0, true);
   renderList($('#result-list'), list, { patterns, badgeFor: (p) => testamentOf(p.b) });
+}
+
+// ---- recherche intelligente (IA) ---------------------------------------------------------
+const AI_IDEAS = ['organiser les choses', 'gérer mon argent', 'je me sens seul', 'pardonner à un proche',
+  'réussir mes études', 'choisir un conjoint', 'la colère', 'le travail bien fait', 'prendre une décision'];
+
+async function viewAISearch(q, input) {
+  const res = $('#search-results');
+  const active = aiConfig.active();
+  if (!active) {
+    res.innerHTML = `<div class="ai-card">
+      <h2>${ICONS.spark} Activer la recherche intelligente</h2>
+      <p>Une IA (Google Gemini, gratuite, ou Grok) comprend votre idée et trouve les passages bibliques qui en parlent,
+      même s’ils n’emploient pas les mêmes mots. Il suffit d’une clé personnelle, qui reste sur votre appareil.</p>
+      <button class="btn primary" data-ai-settings>Configurer en 2 minutes</button>
+    </div>`;
+    return;
+  }
+  const providerLine = `<p class="ai-provider">${esc(PROVIDERS[active.provider].name)} · ${esc(active.model)} ·
+    <button class="link" data-ai-settings>réglages</button></p>`;
+  if (!q) {
+    res.innerHTML = `${providerLine}<h2 class="section-title">Exemples</h2>
+      <div class="chips" style="flex-wrap:wrap">${AI_IDEAS.map((s) => `<a class="chip" href="${searchHref(s, true)}">${esc(s)}</a>`).join('')}</div>`;
+    input.focus();
+    return;
+  }
+  res.innerHTML = providerLine + loadingHTML('L’IA cherche dans la Bible…');
+  let result;
+  try {
+    await loadBible();
+    result = await aiSearch(q, (b, c) => getChapter(b, c)?.map((v) => v.t) || null);
+  } catch (e) {
+    if (!view.contains(res)) return;
+    const msg = e instanceof AIError ? e.message : `Erreur inattendue : ${e.message}`;
+    res.innerHTML = `${providerLine}<div class="ai-card error"><p>${esc(msg)}</p>
+      ${e.kind === 'key' ? '<button class="btn primary" data-ai-settings>Vérifier la clé</button>' : `<a class="btn" href="${searchHref(q, true)}">Réessayer</a>`}</div>`;
+    return;
+  }
+  if (!view.contains(res)) return;
+  const list = { id: `ia:${q}`, title: q, items: result.passages, route: location.hash };
+  currentList = list;
+  res.innerHTML = `${providerLine}
+    ${result.summary ? `<div class="ai-summary">${ICONS.spark}<p>${esc(result.summary)}</p></div>` : ''}
+    <div class="results-head"><h2 class="section-title">${result.passages.length} passage${result.passages.length > 1 ? 's' : ''} sur « ${esc(q)} »</h2></div>
+    ${result.passages.length ? `<div class="hh-actions">
+        <button class="btn primary" id="ia-listen">${ICONS.play} Tout écouter</button>
+        <button class="btn" id="ia-med">${ICONS.medit} Méditer</button>
+        <button class="btn" id="ia-save">${ICONS.save} Enregistrer comme thème</button>
+      </div>${audioNote(list)}` : ''}
+    <div id="result-list"></div>
+    <p class="hint">Références proposées par l’IA puis vérifiées une à une sur le texte Louis Segond 1910${
+      result.rejected ? ` (${result.rejected} écartée${result.rejected > 1 ? 's' : ''} car non conforme${result.rejected > 1 ? 's' : ''})` : ''
+    }. Le texte affiché est toujours celui de la Bible.</p>`;
+  if (!result.passages.length) {
+    $('#result-list').innerHTML = `<p class="empty">Aucun passage trouvé. Essayez de décrire l’idée autrement.</p>`;
+    return;
+  }
+  renderList($('#result-list'), list);
+  $('#ia-listen').onclick = () => player.load(list, 0, true);
+  $('#ia-med').onclick = () => {
+    player.load(list, 0, false);
+    openMeditation();
+  };
+  $('#ia-save').onclick = () => {
+    const id = 'perso-' + q.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+    store.saveCustomTheme({ id, name: q.charAt(0).toUpperCase() + q.slice(1), summary: result.summary, passages: result.passages, created: Date.now() });
+    toast('Thème enregistré dans « Mes thèmes »');
+    location.hash = `#/theme/${id}`;
+  };
+}
+
+const customImage = (t) => PASSAGE_THEME.get(passageKey(t.passages[0] || {})) || 'parole';
+
+function viewCustomTheme(theme) {
+  const img = customImage(theme);
+  const list = { id: `theme:${theme.id}`, title: theme.name, theme: img, items: theme.passages, route: location.hash };
+  currentList = list;
+  view.innerHTML = `
+    <section class="theme-hero">
+      <img class="hero-img" src="${themeImg(img)}" alt=""${focus(img)} />
+      <div class="hero-shade"></div>
+      <div class="hh-top">
+        <a class="round glass" href="#/" aria-label="Accueil">${ICONS.back}</a>
+        <button class="round glass" id="ct-delete" aria-label="Supprimer ce thème">${ICONS.trash}</button>
+      </div>
+      <h1>${esc(theme.name)}</h1>
+      ${theme.summary ? `<p>${esc(theme.summary)}</p>` : ''}
+      <div class="theme-meta"><span class="pill">${ICONS.spark} Mon thème</span><span class="pill">${theme.passages.length} passages</span></div>
+      <div class="hh-actions">
+        <button class="btn white" id="listen-all">${ICONS.play} Écouter</button>
+        <button class="btn glass" id="meditate-all">${ICONS.medit} Méditer un à un</button>
+      </div>
+    </section>
+    <div style="height:16px"></div>
+    ${audioNote(list)}
+    <div id="theme-list"></div>`;
+  renderList($('#theme-list'), list);
+  $('#listen-all').onclick = () => player.load(list, 0, true);
+  $('#meditate-all').onclick = () => {
+    player.load(list, 0, false);
+    openMeditation();
+  };
+  $('#ct-delete').onclick = () => {
+    if (!confirm(`Supprimer le thème « ${theme.name} » ?`)) return;
+    store.deleteCustomTheme(theme.id);
+    toast('Thème supprimé');
+    location.hash = '#/';
+  };
 }
 
 async function viewReader(b, c, params) {
@@ -525,6 +665,7 @@ function viewNotFound() {
 
 // ---- actions sur les passages (délégation) -----------------------------------------
 document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-ai-settings]')) return openAISettings();
   const cr = e.target.closest('[data-credits]');
   if (cr) return openCredits(cr.dataset.credits);
   const tp = e.target.closest('[data-play-theme]');
@@ -846,6 +987,75 @@ $('#set-font').oninput = (e) => {
 };
 dlg.addEventListener('click', (e) => e.target === dlg && dlg.close());
 const applyFont = () => document.documentElement.style.setProperty('--fs', store.settings.fontSize);
+
+// ---- réglages de la recherche intelligente --------------------------------------------
+const aiDlg = $('#ai-settings');
+let aiDraft = null;
+function renderAISettings() {
+  const p = PROVIDERS[aiDraft.provider];
+  aiDlg.querySelectorAll('[name=ai-provider]').forEach((r) => (r.checked = r.value === aiDraft.provider));
+  $('#ai-key').value = aiDraft.keys[aiDraft.provider] || '';
+  $('#ai-key-help').innerHTML = `${esc(p.keyHelp)} <a href="${p.keyUrl}" target="_blank" rel="noopener">Obtenir une clé</a>`;
+  const sel = $('#ai-model');
+  const current = aiDraft.models[aiDraft.provider] || p.defaultModel;
+  const options = aiDraft.lists?.[aiDraft.provider] || [current];
+  if (!options.includes(current)) options.unshift(current);
+  sel.innerHTML = options.map((m) => `<option${m === current ? ' selected' : ''}>${esc(m)}</option>`).join('');
+  $('#ai-privacy').textContent =
+    aiDraft.provider === 'gemini'
+      ? 'Offre gratuite de Google : limites quotidiennes, et selon les conditions de Google les échanges de l’offre gratuite peuvent servir à améliorer ses produits. N’y écrivez pas d’informations personnelles.'
+      : 'Grok est payant : chaque recherche consomme quelques centièmes de centime de vos crédits xAI.';
+}
+function openAISettings() {
+  aiDraft = { ...aiConfig.get(), lists: {} };
+  aiDraft.keys = { ...aiDraft.keys };
+  aiDraft.models = { ...aiDraft.models };
+  $('#ai-status').textContent = '';
+  renderAISettings();
+  aiDlg.showModal();
+}
+aiDlg.querySelectorAll('[name=ai-provider]').forEach((r) =>
+  r.addEventListener('change', () => {
+    aiDraft.keys[aiDraft.provider] = $('#ai-key').value.trim();
+    aiDraft.provider = r.value;
+    $('#ai-status').textContent = '';
+    renderAISettings();
+  }),
+);
+$('#ai-model').onchange = (e) => (aiDraft.models[aiDraft.provider] = e.target.value);
+$('#ai-test').onclick = async () => {
+  const key = $('#ai-key').value.trim();
+  if (!key) return ($('#ai-status').textContent = 'Collez d’abord votre clé.');
+  $('#ai-status').textContent = 'Vérification…';
+  try {
+    const models = await listModels(aiDraft.provider, key);
+    aiDraft.keys[aiDraft.provider] = key;
+    aiDraft.lists[aiDraft.provider] = models.length ? models : [PROVIDERS[aiDraft.provider].defaultModel];
+    const wanted = aiDraft.models[aiDraft.provider] || PROVIDERS[aiDraft.provider].defaultModel;
+    aiDraft.models[aiDraft.provider] = models.includes(wanted) ? wanted : aiDraft.lists[aiDraft.provider][0];
+    renderAISettings();
+    $('#ai-status').textContent = `Clé valide : ${models.length} modèle${models.length > 1 ? 's' : ''} disponible${models.length > 1 ? 's' : ''}.`;
+  } catch (e) {
+    $('#ai-status').textContent = e.message;
+  }
+};
+$('#ai-save').onclick = (e) => {
+  e.preventDefault();
+  aiDraft.keys[aiDraft.provider] = $('#ai-key').value.trim();
+  aiDraft.models[aiDraft.provider] = $('#ai-model').value;
+  const { lists, ...cfg } = aiDraft;
+  aiConfig.set(cfg);
+  aiDlg.close();
+  toast(cfg.keys[cfg.provider] ? 'Recherche intelligente prête' : 'Réglages enregistrés');
+  if (location.hash.includes('mode=ia')) route();
+};
+$('#ai-forget').onclick = (e) => {
+  e.preventDefault();
+  delete aiDraft.keys[aiDraft.provider];
+  $('#ai-key').value = '';
+  $('#ai-status').textContent = 'Clé effacée (pensez à enregistrer).';
+};
+aiDlg.addEventListener('click', (e) => e.target === aiDlg && aiDlg.close());
 
 // ---- routeur -------------------------------------------------------------------
 async function route() {
