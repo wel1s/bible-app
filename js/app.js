@@ -6,6 +6,8 @@ import {
 import { store, passageKey } from './store.js';
 import { aiConfig, aiSearch, listModels, PROVIDERS, AIError } from './ai.js';
 import { player, ttsSupported, frenchVoices, setAudioManifest, playlistHasFiles, listDuration, textProgress } from './audio.js';
+import { voice } from './voice.js';
+import { VOICE_TOTAL } from './voice-files.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const view = $('#view');
@@ -261,14 +263,33 @@ function footerHTML() {
 }
 
 /** Indique si la liste peut être écoutée écran éteint. */
+const OK_NOTE = `<p class="audio-note ok">${ICONS.lock}<span>Écoute possible <strong>écran éteint</strong> ou en utilisant d'autres applications.</span></p>`;
+const VOICE_MB = Math.round(VOICE_TOTAL / 1e6 / 10) * 10;
 function audioNote(list) {
   if (!list?.items.length) return '';
-  if (playlistHasFiles(list)) {
-    return `<p class="audio-note ok">${ICONS.lock}<span>Écoute possible <strong>écran éteint</strong> ou en utilisant d'autres applications.</span></p>`;
-  }
-  return `<p class="audio-note">${ICONS.phone}<span>Ici, la lecture utilise la voix du téléphone : <strong>gardez l'écran allumé</strong> pendant l'écoute.
-    Les <a href="#/">versets clés des thèmes</a> s'écoutent aussi écran éteint.</span></p>`;
+  if (playlistHasFiles(list)) return OK_NOTE;
+  return `<div data-voice-note>${voiceNote()}</div>`;
 }
+/** Note pour les passages sans enregistrement : dépend de la voix intégrée. */
+function voiceNote() {
+  if (voice.ready) return OK_NOTE;
+  if (voice.status === 'downloading') {
+    return `<p class="audio-note">${ICONS.lock}<span>Téléchargement de la voix intégrée… <strong>${Math.floor(voice.progress * 100)} %</strong>
+      <span class="voice-bar"><i style="width:${voice.progress * 100}%"></i></span></span></p>`;
+  }
+  const phone = `Ici, la lecture utilise la voix du téléphone : <strong>gardez l'écran allumé</strong> pendant l'écoute.`;
+  if (voice.status === 'unsupported') {
+    return `<p class="audio-note">${ICONS.phone}<span>${phone}
+      Les <a href="#/">versets clés des thèmes</a> s'écoutent aussi écran éteint.</span></p>`;
+  }
+  return `<p class="audio-note">${ICONS.phone}<span>${phone}${voice.status === 'error' ? ` <strong>${esc(voice.error)}</strong>` : ''}
+    <button class="btn voice-dl" data-voice-install>${ICONS.lock} Écouter écran éteint partout (${VOICE_MB} Mo, une seule fois)</button></span></p>`;
+}
+function renderVoiceNotes() {
+  document.querySelectorAll('[data-voice-note]').forEach((n) => (n.innerHTML = voiceNote()));
+  renderVoiceSettings();
+}
+voice.onChange(renderVoiceNotes);
 
 async function viewTheme(id, tab, params) {
   const custom = store.customThemes().find((t) => t.id === id);
@@ -666,6 +687,10 @@ function viewNotFound() {
 // ---- actions sur les passages (délégation) -----------------------------------------
 document.addEventListener('click', (e) => {
   if (e.target.closest('[data-ai-settings]')) return openAISettings();
+  if (e.target.closest('[data-voice-install]')) {
+    e.preventDefault();
+    return voice.install().then((ok) => ok && toast('Voix installée : écoute écran éteint pour toute la Bible'));
+  }
   const cr = e.target.closest('[data-credits]');
   if (cr) return openCredits(cr.dataset.credits);
   const tp = e.target.closest('[data-play-theme]');
@@ -754,6 +779,7 @@ function statusText(s) {
   if (s.error) return s.error;
   if (s.status === 'waiting') return s.countdown > 0 ? `Silence pour méditer… ${s.countdown} s` : 'Passage suivant…';
   if (s.status === 'paused') return s.ended ? 'Terminé' : 'En pause';
+  if (s.status === 'playing' && s.preparing) return 'Préparation de la voix…';
   if (s.status === 'playing') return s.background ? 'Lecture · écran éteint possible' : 'Lecture (gardez l’écran allumé)';
   return 'Prêt';
 }
@@ -947,17 +973,40 @@ function fillVoices() {
     ? voices.map((v) => `<option value="${esc(v.voiceURI)}">${esc(v.name)} (${esc(v.lang)})</option>`).join('')
     : '<option value="">Voix par défaut</option>';
   sel.value = store.settings.voice || voices[0]?.voiceURI || '';
-  $('#voice-hint').textContent =
-    'Les versets clés des thèmes sont lus par la voix enregistrée de l’application (écoute écran éteint possible). ' +
+  $('#voice-hint').textContent = voice.ready
+    ? 'La voix intégrée lit toute la Bible (écoute écran éteint). La voix de l’appareil ne sert qu’en secours.'
+    : 'Les versets clés des thèmes sont lus par la voix enregistrée de l’application (écoute écran éteint possible). ' +
     (!ttsSupported
       ? 'Ailleurs, ce navigateur ne propose pas de lecture à voix haute.'
       : voices.length
         ? 'Ailleurs (chapitres, recherche), c’est la voix choisie ici qui lit : les voix « naturelles » ou « Google » sont les plus agréables.'
         : 'Ailleurs, aucune voix française n’est installée sur cet appareil (réglages → synthèse vocale).');
 }
+function renderVoiceSettings() {
+  const box = $('#set-builtin');
+  if (!box) return;
+  box.hidden = voice.status === 'unsupported';
+  const st = {
+    ready: 'Installée : chapitres, recherche et résultats de l’IA s’écoutent aussi écran éteint, même hors connexion.',
+    downloading: `Téléchargement… ${Math.floor(voice.progress * 100)} %`,
+    error: voice.error,
+    absent: `Pour écouter toute la Bible écran éteint. Téléchargement unique d’environ ${VOICE_MB} Mo (de préférence en Wi-Fi).`,
+  }[voice.status] || '';
+  $('#builtin-status').textContent = st;
+  const btn = $('#builtin-btn');
+  btn.hidden = voice.status === 'downloading';
+  btn.textContent = voice.ready ? 'Supprimer la voix' : 'Télécharger la voix';
+}
+$('#builtin-btn').onclick = () => {
+  if (voice.ready) {
+    voice.remove();
+    toast('Voix intégrée supprimée');
+  } else voice.install().then((ok) => ok && toast('Voix installée : écoute écran éteint pour toute la Bible'));
+};
 function openSettings() {
   const s = store.settings;
   fillVoices();
+  renderVoiceSettings();
   $('#set-rate').value = s.rate;
   $('#rate-out').textContent = `${s.rate.toFixed(2)}×`;
   $('#set-gap').value = String(s.gap);

@@ -176,6 +176,12 @@ main { max-width: 920px; margin: 0 auto; padding: 0 16px 24px; outline: none; }
   border-radius: 16px; padding: 10px 14px; margin: 8px 0 14px; }
 .audio-note svg { width: 18px; height: 18px; margin-top: 1px; color: var(--accent); }
 .audio-note.ok { background: var(--accent-soft); color: var(--text); }
+.audio-note .voice-dl { margin-top: 8px; font-size: 0.85rem; padding: 8px 14px; }
+.voice-bar { display: block; height: 6px; border-radius: 3px; background: var(--surface); margin-top: 8px; overflow: hidden; }
+.voice-bar i { display: block; height: 100%; background: var(--accent); transition: width 0.3s; }
+.builtin { display: grid; gap: 10px; background: var(--surface-2); border-radius: 16px; padding: 12px 14px; }
+.builtin .hint { margin: 0; }
+.builtin .btn { justify-self: start; }
 
 /* ---- passages ---- */
 .list { display: grid; gap: 12px; }

@@ -5,11 +5,14 @@
 //     la lecture continue écran éteint / application en arrière-plan, avec les commandes
 //     sur l'écran de verrouillage (Media Session). Les silences de méditation sont eux aussi
 //     des fichiers audio, pour que le téléphone ne coupe pas la session audio entre deux passages.
-//  2. Synthèse vocale de l'appareil (Web Speech API) pour tout le reste de la Bible :
+//  2. Voix intégrée (voice.js) pour tout le reste de la Bible, une fois téléchargée :
+//     l'audio est produit dans le téléphone puis lu par le même élément <audio> → écoute écran éteint.
+//  3. Synthèse vocale de l'appareil (Web Speech API) sinon :
 //     elle ne fonctionne que tant que l'écran reste allumé.
 import { spokenRef, formatRef } from './books.js';
 import { speechText } from './speech-text.js';
 import { store } from './store.js';
+import { voice } from './voice.js';
 
 const hasWindow = typeof window !== 'undefined';
 const synth = hasWindow ? window.speechSynthesis : undefined;
@@ -72,8 +75,12 @@ export function setAudioManifest(m) {
 const fileKey = (p) => `${p.b}-${p.c}-${p.f}-${p.t ?? p.f}`;
 /** Ce passage a-t-il un enregistrement (écoute possible écran éteint) ? */
 export const hasAudioFile = (p) => Boolean(p && manifest.items[fileKey(p)]);
-/** Toute la liste peut-elle être écoutée écran éteint ? */
+/** Toute la liste a-t-elle des enregistrements ? */
 export const playlistHasFiles = (list) => Boolean(list?.items.length) && list.items.every(hasAudioFile);
+/** Ce passage peut-il être écouté écran éteint (enregistrement ou voix intégrée) ? */
+const canBackground = (p) => hasAudioFile(p) || voice.ready;
+/** Toute la liste peut-elle être écoutée écran éteint ? */
+export const playlistInBackground = (list) => Boolean(list?.items.length) && list.items.every(canBackground);
 /** Durée d'écoute (secondes) d'une liste de passages enregistrés, silences compris. */
 export function listDuration(items) {
   let s = 0;
@@ -100,6 +107,7 @@ const state = {
   error: '',
   ended: false,
   background: false, // le passage en cours est un fichier audio (écoute écran éteint possible)
+  preparing: false, // la voix intégrée prépare le passage
 };
 let session = 0; // incrémenté à chaque arrêt : invalide les boucles de lecture en cours
 let keepAlive = []; // garde une référence aux énoncés (bug Chrome : onend jamais appelé sinon)
@@ -142,7 +150,7 @@ export const player = {
       return;
     }
     const first = state.playlist.items[state.ended ? 0 : state.index];
-    if (!hasAudioFile(first) && !ttsSupported) {
+    if (!canBackground(first) && !ttsSupported) {
       state.error = "La lecture audio n'est pas disponible sur ce navigateur.";
       emit();
       return;
@@ -152,7 +160,7 @@ export const player = {
       state.index = 0;
     }
     // iPhone : l'élément audio doit être démarré une première fois par un geste de l'utilisateur
-    if (el && !unlocked && !hasAudioFile(first) && manifest.silences?.length) {
+    if (el && !unlocked && !canBackground(first) && manifest.silences?.length) {
       el.src = 'audio/silence-1.mp3';
       el.play().catch(() => {});
     }
@@ -207,6 +215,7 @@ export const player = {
 function stopAll() {
   session++;
   filePaused = null;
+  state.preparing = false;
   if (ttsSupported) synth.cancel();
   keepAlive = [];
   if (el) el.pause();
@@ -239,9 +248,32 @@ function playFile(src, my, rate = 1, kind = 'text') {
   });
 }
 
+/** Silence généré sur place (hors connexion, les fichiers audio/ ne sont pas forcément disponibles). */
+const blanks = {};
+function blankWav(seconds) {
+  if (blanks[seconds]) return blanks[seconds];
+  const rate = 8000;
+  const n = rate * seconds;
+  const v = new DataView(new ArrayBuffer(44 + n * 2));
+  const str = (o, t) => [...t].forEach((ch, i) => v.setUint8(o + i, ch.charCodeAt(0)));
+  str(0, 'RIFF');
+  v.setUint32(4, 36 + n * 2, true);
+  str(8, 'WAVEfmt ');
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true);
+  v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true);
+  v.setUint32(28, rate * 2, true);
+  v.setUint16(32, 2, true);
+  v.setUint16(34, 16, true);
+  str(36, 'data');
+  v.setUint32(40, n * 2, true);
+  return (blanks[seconds] = URL.createObjectURL(new Blob([v.buffer], { type: 'audio/wav' })));
+}
+
 /** Silence de méditation joué comme un fichier audio (garde la session audio active écran éteint). */
 async function silence(seconds, my) {
-  const sizes = [...(manifest.silences || [])].sort((a, b) => b - a);
+  const sizes = [...(manifest.silences?.length ? manifest.silences : [1, 2, 3, 4, 8, 15, 30, 60])].sort((a, b) => b - a);
   let left = seconds;
   state.countdown = seconds;
   emit();
@@ -255,7 +287,8 @@ async function silence(seconds, my) {
   try {
     while (left > 0) {
       const n = sizes.find((s) => s <= left) || sizes[sizes.length - 1];
-      const r = await playFile(`audio/silence-${n}.mp3`, my, 1, 'silence');
+      let r = await playFile(`audio/silence-${n}.mp3`, my, 1, 'silence');
+      if (r === 'error' && my === session) r = await playFile(blankWav(n), my, 1, 'silence');
       if (r === 'error') return wait(left, my);
       if (!r) return false;
       left -= n;
@@ -266,7 +299,7 @@ async function silence(seconds, my) {
   }
 }
 
-// ---- moteur 2 : synthèse vocale de l'appareil ------------------------------------------
+// ---- moteur 3 : synthèse vocale de l'appareil ------------------------------------------
 function speak(text, my) {
   return new Promise((resolve) => {
     if (my !== session || !ttsSupported) return resolve(false);
@@ -324,6 +357,75 @@ function releaseWakeLock() {
   wakeLock = null;
 }
 
+// ---- moteur 2 : voix intégrée ----------------------------------------------------------
+const voiceJobs = (item) => {
+  const key = fileKey(item);
+  return {
+    ref: [`ref:${key}`, [spokenRef(item.b, item.c, item.f, item.t) + '.']],
+    text: [`txt:${key}:${item.x.length}`, item.x.map(speechText)],
+  };
+};
+
+/** Attend un fichier de la voix intégrée en jouant du silence (la session audio reste active écran éteint). */
+async function awaitVoice(promise, my) {
+  let done = false;
+  let url = null;
+  promise.then((u) => ((done = true), (url = u)));
+  await new Promise((r) => setTimeout(r, 30));
+  if (!done) {
+    state.preparing = true;
+    emit();
+  }
+  while (!done && my === session) {
+    const r = await playFile(blankWav(1), my, 1, 'silence');
+    if (r === false) break;
+    if (r === 'error') {
+      await promise;
+      break;
+    }
+  }
+  if (state.preparing) {
+    state.preparing = false;
+    emit();
+  }
+  return my === session ? url : null;
+}
+
+/** Prépare les prochains passages pendant la lecture. */
+function prefetchVoice() {
+  if (!voice.ready || !state.playlist) return;
+  const items = state.playlist.items;
+  const jobs = [];
+  for (let k = 1; k <= 3 && k < items.length; k++) {
+    const p = items[(state.index + k) % items.length];
+    if (hasAudioFile(p)) continue;
+    const j = voiceJobs(p);
+    if (store.settings.readRef) jobs.push(j.ref);
+    jobs.push(j.text);
+  }
+  voice.prefetch(jobs);
+}
+
+async function playVoice(item, my, withRef) {
+  const s = store.settings;
+  const j = voiceJobs(item);
+  const ref = withRef ? voice.synth(...j.ref, 0) : null;
+  const text = voice.synth(...j.text, 0);
+  prefetchVoice();
+  let r = true;
+  if (ref) {
+    const u = await awaitVoice(ref, my);
+    if (my !== session) return false;
+    r = u ? await playFile(u, my, s.rate, 'ref') : 'error';
+  }
+  if (r === true) {
+    const u = await awaitVoice(text, my);
+    if (my !== session) return false;
+    r = u ? await playFile(u, my, s.rate) : 'error';
+  }
+  return r;
+}
+
 // ---- lecture d'un passage --------------------------------------------------------------
 async function speakItem(item, my, withRef) {
   if (withRef && !(await speak(spokenRef(item.b, item.c, item.f, item.t) + '.', my))) return false;
@@ -352,7 +454,19 @@ async function playItem(item, my, withRef) {
       emit();
       return false;
     }
-    // fichier indisponible (hors connexion…) : on bascule sur la voix de l'appareil
+    // fichier indisponible (hors connexion…) : voix intégrée ou voix de l'appareil
+  }
+  if (voice.ready) {
+    state.background = true;
+    releaseWakeLock();
+    emit();
+    const r = await playVoice(item, my, withRef);
+    if (r !== 'error') return r;
+    if (!ttsSupported) {
+      state.error = 'La voix intégrée n’a pas pu lire ce passage.';
+      emit();
+      return false;
+    }
   }
   state.background = false;
   requestWakeLock(); // la voix de l'appareil s'arrête si l'écran s'éteint
@@ -361,7 +475,7 @@ async function playItem(item, my, withRef) {
 }
 
 async function pause(seconds, my, item) {
-  return hasAudioFile(item) ? silence(seconds, my) : wait(seconds, my);
+  return canBackground(item) ? silence(seconds, my) : wait(seconds, my);
 }
 
 async function run(my) {
@@ -469,6 +583,8 @@ if (typeof document !== 'undefined') {
     if (document.visibilityState === 'visible' && state.status === 'playing' && !state.background) requestWakeLock();
   });
 }
+
+voice.onChange(() => emit());
 
 // (en fin de module : toutes les déclarations ci-dessus doivent exister avant le premier emit)
 if (ttsSupported) {

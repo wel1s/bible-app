@@ -1,5 +1,5 @@
 // Service worker : l'application et la Bible complète restent disponibles hors connexion.
-const VERSION = 'v6';
+const VERSION = 'v7';
 const CACHE = `bible-themes-${VERSION}`;
 const ASSETS = [
   './',
@@ -12,6 +12,11 @@ const ASSETS = [
   'js/store.js',
   'js/speech-text.js',
   'js/ai.js',
+  'js/voice.js',
+  'js/voice-files.js',
+  'js/voice-worker.js',
+  'vendor/ort/ort.wasm.min.js',
+  'vendor/piper/piper-phonemize.js',
   'data/audio.json',
   'data/images.json',
   'fonts/plus-jakarta-sans-latin-400-normal.woff2',
@@ -42,7 +47,8 @@ self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      // (la voix intégrée, cache « bible-voix-… », est gardée d'une version à l'autre)
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('bible-themes-') && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });

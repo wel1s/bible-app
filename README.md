@@ -61,7 +61,14 @@ Il y a deux façons de lire à voix haute :
    ou pendant que vous utilisez d'autres applications, avec les commandes (pause, suivant…) sur l'écran de
    verrouillage. Les silences de méditation sont eux aussi des fichiers audio, pour que le téléphone ne
    coupe pas le son entre deux passages.
-2. **Tout le reste (chapitres, recherche, « Toute la Bible ») : voix de l'appareil** (Web Speech API).
+2. **Tout le reste (chapitres, recherche, résultats de l'IA) : voix intégrée**, si elle est installée.
+   C'est la même voix « siwis », mais exécutée directement dans le téléphone
+   ([onnxruntime-web](https://onnxruntime.ai/) + phonèmes [espeak-ng](https://github.com/espeak-ng/espeak-ng) en WebAssembly,
+   dossier `vendor/`, fichiers `js/voice*.js`). Elle produit de vrais fichiers audio, lus par le même lecteur :
+   **écoute écran éteint pour toute la Bible**, même hors connexion. Les passages suivants sont préparés pendant la lecture.
+   Elle se télécharge une seule fois (~90 Mo : modèle de voix sur Hugging Face, moteurs sur jsDelivr) avec le bouton
+   *Écouter écran éteint partout* ou dans les réglages de l'écoute, et reste sur l'appareil.
+3. **Sinon : voix de l'appareil** (Web Speech API).
    Elle s'arrête si l'écran s'éteint (limite des navigateurs) ; l'application garde donc l'écran allumé.
    Pour une voix plus agréable :
    - **Android** : Réglages → Accessibilité → Synthèse vocale → installer la voix *Français* de Google.
